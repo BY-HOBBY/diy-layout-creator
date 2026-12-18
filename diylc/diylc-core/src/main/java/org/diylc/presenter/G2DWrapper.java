@@ -374,7 +374,7 @@ class G2DWrapper extends Graphics2D implements IDrawingObserver {
   // already drawn at the locked alpha, does not all but disappear
   private Composite fade(Composite composite) {
     if (composite != lastFadeInput || lastFadeOutput == null) {
-      float alpha = (float) (DrawingManager.FAR_SIDE_ALPHA.getValue().doubleValue() / 100d);
+      float alpha = (float) (ProjectRenderer.FAR_SIDE_ALPHA.getValue().doubleValue() / 100d);
       if (composite instanceof AlphaComposite ac && ac.getRule() == AlphaComposite.SRC_OVER) {
         alpha = Math.min(alpha, ac.getAlpha());
       }

@@ -40,7 +40,7 @@ import org.diylc.core.IDIYComponent;
 import org.diylc.core.Project;
 import org.diylc.presenter.ComponentAreaIndex;
 import org.diylc.presenter.ContinuityModel;
-import org.diylc.presenter.DrawingManager;
+import org.diylc.presenter.ProjectRenderer;
 import org.diylc.presenter.RenderSettings;
 import org.junit.Before;
 import org.junit.Test;
@@ -96,10 +96,10 @@ public class CopperLayerContinuityTest {
     }
     ComponentAreaIndex areaIndex = new ComponentAreaIndex();
     ContinuityModel continuityModel = new ContinuityModel(areaIndex);
-    DrawingManager drawingManager = new DrawingManager(areaIndex, continuityModel);
+    ProjectRenderer renderer = new ProjectRenderer(areaIndex, continuityModel);
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, new Rectangle2D.Double(0, 0, 1000, 1000));

@@ -34,6 +34,7 @@ import org.diylc.core.BoardUndersideDisplay;
 import org.diylc.core.IBoard;
 import org.diylc.core.IDIYComponent;
 import org.diylc.core.Template;
+import org.diylc.presenter.CanvasGeometry;
 import org.diylc.presenter.Presenter;
 import org.diylc.presenter.UndersideMirror;
 import org.diylc.swing.ActionFactory;
@@ -523,7 +524,7 @@ public class PresenterTests extends TestBase {
     double zoom = presenter.getZoomLevel();
     double extraSpace = InMemoryConfigurationManager.getInstance()
         .readBoolean(IPlugInPort.EXTRA_SPACE_KEY, true)
-            ? presenter.getDrawingManager().getExtraSpace(presenter.getCurrentProject())
+            ? CanvasGeometry.getExtraSpace(presenter.getCurrentProject())
             : 0;
     return new Point((int) Math.round((modelPoint.getX() + extraSpace) * zoom),
         (int) Math.round((modelPoint.getY() + extraSpace) * zoom));

@@ -35,8 +35,8 @@ import org.diylc.core.BoardUndersideDisplay;
 import org.diylc.core.Project;
 import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
-import org.diylc.presenter.DrawingManagerTest.MockBoard;
-import org.diylc.presenter.DrawingManagerTest.SidePaintingComponent;
+import org.diylc.presenter.ProjectRendererTest.MockBoard;
+import org.diylc.presenter.ProjectRendererTest.SidePaintingComponent;
 import org.junit.Test;
 
 public class UndersideMirrorTest {

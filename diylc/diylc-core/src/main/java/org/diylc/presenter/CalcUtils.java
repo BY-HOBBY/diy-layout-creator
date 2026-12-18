@@ -73,7 +73,7 @@ public class CalcUtils {
       IDIYComponent<?> c2, int index2) {
     return c1.isControlPointSticky(index1) && c2.isControlPointSticky(index2)
         && c1.getControlPoint(index1).distance(c2.getControlPoint(index2))
-            < DrawingManager.CONTROL_POINT_SIZE;
+            < ProjectRenderer.CONTROL_POINT_SIZE;
   }
 
   public static boolean pointsMatch(Point2D point1, Point2D point2, double delta) {

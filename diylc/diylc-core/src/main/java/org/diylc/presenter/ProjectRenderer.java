@@ -50,18 +50,18 @@ import org.diylc.filter.IMirroringFilter;
 import org.diylc.utils.Constants;
 
 /**
- * Utility that deals with painting {@link Project} on the {@link Graphics2D} and keeps areas taken
- * by each drawn component.
+ * Paints a {@link Project} on a {@link Graphics2D}. Given a {@link ComponentAreaIndex}, as the
+ * canvas's renderer is, it records where each component is drawn while it paints and shows the
+ * canvas overlays of {@link ContinuityModel}; without one, as for exports, it only paints.
  * 
  * @author Branislav Stojkovic
  */
-public class DrawingManager {
+public class ProjectRenderer {
 
-  private static final Logger LOG = Logger.getLogger(DrawingManager.class);
+  private static final Logger LOG = Logger.getLogger(ProjectRenderer.class);
   public static Percentage FAR_SIDE_ALPHA = new Percentage(55);
 
   public static int CONTROL_POINT_SIZE = 7;
-  public static double EXTRA_SPACE = 0.25;
 
 
   private static boolean SHADE_EXTRA_SPACE = true;
@@ -96,7 +96,7 @@ public class DrawingManager {
   // the board whose underside mirror the component in the slot is being placed through
   private IBoard slotMirrorBoard = null;
 
-  public DrawingManager(ComponentAreaIndex areaIndex, ContinuityModel continuityModel) {
+  public ProjectRenderer(ComponentAreaIndex areaIndex, ContinuityModel continuityModel) {
     super();
     this.areaIndex = areaIndex;
     this.continuityModel = continuityModel;
@@ -177,8 +177,8 @@ public class DrawingManager {
     }
 
     // AffineTransform initialTx = g2d.getTransform();
-    Dimension canvasDimension =
-        getCanvasDimensions(project, zoom, drawOptions.contains(DrawOption.EXTRA_SPACE));
+    Dimension canvasDimension = CanvasGeometry.getCanvasDimensions(project, zoom,
+        drawOptions.contains(DrawOption.EXTRA_SPACE));
 
     g2dWrapper.setColor(drawingTheme.getBgColor());
     g2dWrapper.fillRect(0, 0, canvasDimension.width, canvasDimension.height);
@@ -190,7 +190,7 @@ public class DrawingManager {
     AffineTransform extraSpaceTx = new AffineTransform();
 
     // calculate size to be rendered
-    double extraSpace = getExtraSpace(project) * zoom;
+    double extraSpace = CanvasGeometry.getExtraSpace(project) * zoom;
 
     drawGridAndExtraSpace(project, g2d, zoom, extraSpace, canvasDimension, visibleRect,
         drawOptions, drawingTheme, extraSpaceRect, extraSpaceTx);
@@ -653,7 +653,7 @@ public class DrawingManager {
       Set<DrawOption> drawOptions, Theme drawingTheme, Rectangle2D extraSpaceRect,
       AffineTransform extraSpaceTx) {
 
-    Dimension innerCanvasDimension = getCanvasDimensions(project, zoom, false);
+    Dimension innerCanvasDimension = CanvasGeometry.getCanvasDimensions(project, zoom, false);
 
     if (drawOptions.contains(DrawOption.GRID)) {
       GridRenderer.draw(g2dIn, project, drawingTheme, zoom, extraSpace, canvasDimension,
@@ -701,30 +701,5 @@ public class DrawingManager {
    */
   public void setSlotMirrorBoard(IBoard slotMirrorBoard) {
     this.slotMirrorBoard = slotMirrorBoard;
-  }
-
-  public double getExtraSpace(Project project) {
-    double width = project.getWidth().convertToPixels();
-    double height = project.getHeight().convertToPixels();
-    double targetExtraSpace = EXTRA_SPACE * Math.max(width, height);
-    return CalcUtils.roundToGrid(targetExtraSpace,
-        project.getGridSpacing().scale(project.getDotSpacing()));
-  }
-
-  public Dimension getCanvasDimensions(Project project, Double zoomLevel,
-      boolean includeExtraSpace) {
-    double width = project.getWidth().convertToPixels();
-    double height = project.getHeight().convertToPixels();
-
-    if (includeExtraSpace) {
-      double extraSpace = getExtraSpace(project);
-      width += 2 * extraSpace;
-      height += 2 * extraSpace;
-    }
-
-    width *= zoomLevel;
-    height *= zoomLevel;
-
-    return new Dimension((int) width, (int) height);
   }
 }

@@ -144,8 +144,8 @@ public class Presenter implements IPlugInPort {
   // Utilities
   // private Cloner cloner;
   // the canvas's own, which records areas as it paints, and one for exports, which records nothing
-  private DrawingManager drawingManager;
-  private DrawingManager exportDrawingManager;
+  private ProjectRenderer canvasRenderer;
+  private ProjectRenderer exportRenderer;
   private ViewState viewState;
   private ComponentAreaIndex areaIndex;
   private ContinuityModel continuityModel;
@@ -216,8 +216,8 @@ public class Presenter implements IPlugInPort {
     viewState = new ViewState(messageDispatcher, configManager);
     areaIndex = new ComponentAreaIndex();
     continuityModel = new ContinuityModel(areaIndex, this::recordMissingAreas);
-    drawingManager = new DrawingManager(areaIndex, continuityModel);
-    exportDrawingManager = new DrawingManager(null, null);
+    canvasRenderer = new ProjectRenderer(areaIndex, continuityModel);
+    exportRenderer = new ProjectRenderer(null, null);
     projectFileManager = new ProjectFileManager(messageDispatcher);
     instantiationManager = new InstantiationManager();
     variantManager = new VariantManager(configManager, projectFileManager.getXStream());
@@ -311,7 +311,7 @@ public class Presenter implements IPlugInPort {
 
   @Override
   public Dimension getCanvasDimensions(boolean useZoom, boolean includeExtraSpace) {
-    return drawingManager.getCanvasDimensions(currentProject, useZoom ? viewState.getZoomLevel()
+    return CanvasGeometry.getCanvasDimensions(currentProject, useZoom ? viewState.getZoomLevel()
         : 1 / Constants.PIXEL_SIZE, includeExtraSpace);
   }
 
@@ -534,7 +534,7 @@ public class Presenter implements IPlugInPort {
       }
     };
     // the project only, without selection, control points or the component being placed
-    exportDrawingManager.drawProject(g2d, currentProject, drawOptions,
+    exportRenderer.drawProject(g2d, currentProject, drawOptions,
         viewState.getRenderSettings(), newFiler, null, EMPTY_SELECTION, getLockedComponents(),
         Collections.<IDIYComponent<?>>emptySet(), null, null, false,
         Collections.<IDIYComponent<?>>emptySet(), externalZoom, scaleFactor, visibleRect);
@@ -563,10 +563,10 @@ public class Presenter implements IPlugInPort {
     } else {
       componentSlotToDraw = instantiationManager.getComponentSlot();
     }
-    drawingManager.setSlotMirrorBoard(
+    canvasRenderer.setSlotMirrorBoard(
         instantiationManager.getComponentTypeSlot() == null ? null : placementMirrorBoard);
     List<IDIYComponent<?>> failedComponents =
-        drawingManager
+        canvasRenderer
             .drawProject(
                 g2d,
                 currentProject,
@@ -605,7 +605,7 @@ public class Presenter implements IPlugInPort {
       if (isComponentVisible(component) && !areaIndex.isRecorded(component)) {
         Graphics2D g2d = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
         try {
-          drawingManager.drawProject(g2d, currentProject, EnumSet.noneOf(DrawOption.class),
+          canvasRenderer.drawProject(g2d, currentProject, EnumSet.noneOf(DrawOption.class),
               viewState.getRenderSettings(), this::isComponentVisible, null, EMPTY_SELECTION,
               Collections.<IDIYComponent<?>>emptySet(), Collections.<IDIYComponent<?>>emptySet(),
               null, null, false, Collections.<IDIYComponent<?>>emptySet(), null, null, null);
@@ -1038,7 +1038,7 @@ public class Presenter implements IPlugInPort {
         if (selectedComponents.contains(component) && component.canPointMoveFreely(pointIndex)
             && findAllGroupedComponents(component).size() == 1) {
           try {
-            if (point.distance(controlPoint) < DrawingManager.CONTROL_POINT_SIZE &&
+            if (point.distance(controlPoint) < ProjectRenderer.CONTROL_POINT_SIZE &&
                 component.getControlPointVisibilityPolicy(pointIndex) != VisibilityPolicy.NEVER) {
               Set<Integer> indices = new HashSet<Integer>();
               indices.add(pointIndex);
@@ -1072,7 +1072,7 @@ public class Presenter implements IPlugInPort {
           if (component.isControlPointSticky(pointIndex)) {
             Point2D controlPoint = component.getControlPoint(pointIndex);
             if (controlPoint != null
-                && point.distance(controlPoint) < DrawingManager.CONTROL_POINT_SIZE) {
+                && point.distance(controlPoint) < ProjectRenderer.CONTROL_POINT_SIZE) {
               String nodeName = component.getControlPointNodeName(pointIndex);
               if (nodeName != null && !nodeName.trim().isEmpty()) {
                 String info = "<b>" + component.getName() + "</b>: " + nodeName;
@@ -1268,7 +1268,7 @@ public class Presenter implements IPlugInPort {
     }
 
     if (configManager.readBoolean(EXTRA_SPACE_KEY, true)) {
-      double extraSpace = drawingManager.getExtraSpace(currentProject);
+      double extraSpace = CanvasGeometry.getExtraSpace(currentProject);
       minX += extraSpace;
       maxX += extraSpace;
       minY += extraSpace;
@@ -1857,8 +1857,8 @@ public class Presenter implements IPlugInPort {
     // them will overlap or go out of bounds.
 
     boolean useExtraSpace = configManager.readBoolean(EXTRA_SPACE_KEY, true);
-    Dimension d = drawingManager.getCanvasDimensions(currentProject, 1d, useExtraSpace);
-    double extraSpace = useExtraSpace ? drawingManager.getExtraSpace(currentProject) : 0;
+    Dimension d = CanvasGeometry.getCanvasDimensions(currentProject, 1d, useExtraSpace);
+    double extraSpace = useExtraSpace ? CanvasGeometry.getExtraSpace(currentProject) : 0;
     
     boolean isRigid = true;
     
@@ -1914,8 +1914,10 @@ public class Presenter implements IPlugInPort {
       IDIYComponent<?> component = entry.getKey();
       for (int i = 0; i < component.getControlPointCount() - 1 && !skip; i++)
         for (int j = i + 1; j < component.getControlPointCount() && !skip; j++)
-          if (CalcUtils.pointsMatch(component.getControlPoint(i), component.getControlPoint(j), DrawingManager.CONTROL_POINT_SIZE / 2.0))
+          if (CalcUtils.pointsMatch(component.getControlPoint(i), component.getControlPoint(j),
+              ProjectRenderer.CONTROL_POINT_SIZE / 2.0)) {
             skip = true;
+          }
       
       if (skip)
         continue;
@@ -1947,7 +1949,8 @@ public class Presenter implements IPlugInPort {
       for (int i = 0; i < controlPoints.length - 1; i++) {
         for (int j = i + 1; j < controlPoints.length; j++) {
           if (controlPoints[i] != null && controlPoints[j] != null && 
-              CalcUtils.pointsMatch(controlPoints[i], controlPoints[j], DrawingManager.CONTROL_POINT_SIZE / 2.0)) {
+              CalcUtils.pointsMatch(controlPoints[i], controlPoints[j],
+                  ProjectRenderer.CONTROL_POINT_SIZE / 2.0)) {
             // Control points collision detected, cannot make
             // this move.
             return null;
@@ -2107,7 +2110,7 @@ public class Presenter implements IPlugInPort {
     if (sticky) {
       includeStuckComponents(controlPointMap);
     }
-    return new StuckPointFollower(controlPointMap, DrawingManager.CONTROL_POINT_SIZE);
+    return new StuckPointFollower(controlPointMap, ProjectRenderer.CONTROL_POINT_SIZE);
   }
 
   private Point2D getCenterOf(Collection<IDIYComponent<?>> components, boolean snapToGrid) {
@@ -3311,7 +3314,7 @@ public class Presenter implements IPlugInPort {
             point.getY() / viewState.getZoomLevel());
 
     if (p != null && configManager.readBoolean(EXTRA_SPACE_KEY, true)) {
-      double extraSpace = drawingManager.getExtraSpace(currentProject);
+      double extraSpace = CanvasGeometry.getExtraSpace(currentProject);
       p.setLocation(p.getX() - extraSpace, p.getY() - extraSpace);      
     }
     return p;
@@ -3383,7 +3386,7 @@ public class Presenter implements IPlugInPort {
     if (!configManager.readBoolean(EXTRA_SPACE_KEY, true))
       return 0;
 
-    double extraSpace = drawingManager.getExtraSpace(currentProject);
+    double extraSpace = CanvasGeometry.getExtraSpace(currentProject);
     boolean metric = configManager.readBoolean(Presenter.METRIC_KEY, true);
 
     extraSpace /= Constants.PIXELS_PER_INCH;
@@ -3531,10 +3534,6 @@ public class Presenter implements IPlugInPort {
   @Override
   public MessageDispatcher<EventType> getMessageDispatcher() {
     return messageDispatcher;
-  }
-
-  public DrawingManager getDrawingManager() {
-    return drawingManager;
   }
 
   @Override

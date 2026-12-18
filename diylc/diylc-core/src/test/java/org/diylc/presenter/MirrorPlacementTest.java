@@ -29,7 +29,7 @@ import java.util.Arrays;
 import org.diylc.common.PCBLayer;
 import org.diylc.core.IDIYComponent;
 import org.diylc.core.IPCBLayerComponent;
-import org.diylc.presenter.DrawingManagerTest.MountedComponent;
+import org.diylc.presenter.ProjectRendererTest.MountedComponent;
 import org.diylc.testcomponents.MockDIYComponent;
 import org.junit.Test;
 

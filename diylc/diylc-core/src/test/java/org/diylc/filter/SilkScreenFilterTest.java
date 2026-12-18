@@ -26,7 +26,7 @@ import static org.junit.Assert.assertTrue;
 import org.diylc.common.PCBLayer;
 import org.diylc.core.gerber.GerberExporterTest.SidedGerberComponent;
 import org.diylc.core.gerber.GerberExporterTest.SimpleGerberComponent;
-import org.diylc.presenter.DrawingManagerTest.MockBoard;
+import org.diylc.presenter.ProjectRendererTest.MockBoard;
 import org.junit.Test;
 
 public class SilkScreenFilterTest {

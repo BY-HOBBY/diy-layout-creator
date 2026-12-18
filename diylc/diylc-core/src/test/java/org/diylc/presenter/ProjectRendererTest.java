@@ -37,7 +37,7 @@ import org.diylc.testcomponents.MockDIYComponent;
 import org.diylc.utils.Constants;
 import org.junit.Test;
 
-public class DrawingManagerTest {
+public class ProjectRendererTest {
 
   private ComponentAreaIndex areaIndex;
   private ContinuityModel continuityModel;
@@ -140,10 +140,10 @@ public class DrawingManagerTest {
     }
   }
 
-  private DrawingManager createDrawingManager() {
+  private ProjectRenderer createProjectRenderer() {
     areaIndex = new ComponentAreaIndex();
     continuityModel = new ContinuityModel(areaIndex);
-    return new DrawingManager(areaIndex, continuityModel);
+    return new ProjectRenderer(areaIndex, continuityModel);
   }
 
   @Test
@@ -159,11 +159,11 @@ public class DrawingManagerTest {
     project.getComponents().add(board);
     project.getComponents().add(component);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
@@ -206,11 +206,11 @@ public class DrawingManagerTest {
     project.getComponents().add(board);
     project.getComponents().add(component);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
@@ -241,11 +241,11 @@ public class DrawingManagerTest {
     project.getComponents().add(board);
     project.getComponents().add(component);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
@@ -274,11 +274,11 @@ public class DrawingManagerTest {
     project.getComponents().add(board);
     project.getComponents().add(component);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
@@ -305,11 +305,11 @@ public class DrawingManagerTest {
     project.getComponents().add(board);
     project.getComponents().add(component);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
@@ -406,19 +406,19 @@ public class DrawingManagerTest {
     Project project = new Project();
     DrawCountingComponent component = new DrawCountingComponent();
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(0, 0, 100, 100));
     // the first pass records the area, so it has to draw even though the component is off-screen
     assertEquals(1, component.drawCount);
 
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(0, 0, 100, 100));
     assertEquals(1, component.drawCount);
 
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(400, 400, 200, 200));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(400, 400, 200, 200));
     assertEquals(2, component.drawCount);
 
-    drawVisibleRect(drawingManager, project, null);
+    drawVisibleRect(renderer, project, null);
     assertEquals(3, component.drawCount);
   }
 
@@ -427,11 +427,11 @@ public class DrawingManagerTest {
     Project project = new Project();
     DrawCountingComponent component = new DrawCountingComponent();
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(0, 0, 100, 100));
     areaIndex.invalidateComponent(component);
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(0, 0, 100, 100));
 
     assertEquals(2, component.drawCount);
   }
@@ -442,10 +442,10 @@ public class DrawingManagerTest {
     DrawCountingComponent component = new DrawCountingComponent();
     component.labelPosition = new Point2D.Double(50, 50);
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
-    drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(0, 0, 100, 100));
+    drawVisibleRect(renderer, project, new Rectangle2D.Double(0, 0, 100, 100));
 
     // the label lies outside the selection area but inside the visible rect
     assertEquals(2, component.drawCount);
@@ -456,14 +456,14 @@ public class DrawingManagerTest {
     Project project = new Project();
     CachedConductorComponent component = new CachedConductorComponent();
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    drawCachedAndClipped(drawingManager, project, 100);
+    drawCachedAndClipped(renderer, project, 100);
     // the netlist and continuity checks are built from the areas recorded while painting
     assertEquals(1, continuityModel.getContinuityAreas(project).size());
     assertEquals(1, component.drawCount);
 
-    drawCachedAndClipped(drawingManager, project, 100);
+    drawCachedAndClipped(renderer, project, 100);
     assertEquals(1, component.drawCount);
   }
 
@@ -472,19 +472,19 @@ public class DrawingManagerTest {
     Project project = new Project();
     CachedConductorComponent component = new CachedConductorComponent();
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    drawCachedAndClipped(drawingManager, project, 1000);
-    drawCachedAndClipped(drawingManager, project, 1000);
+    drawCachedAndClipped(renderer, project, 1000);
+    drawCachedAndClipped(renderer, project, 1000);
     assertEquals(1, component.drawCount);
 
     // the cache does not look for changes itself, whoever changes a component invalidates it
     component.setTestField("changed");
-    drawCachedAndClipped(drawingManager, project, 1000);
+    drawCachedAndClipped(renderer, project, 1000);
     assertEquals(1, component.drawCount);
 
     DrawingCache.Instance.invalidate(component);
-    drawCachedAndClipped(drawingManager, project, 1000);
+    drawCachedAndClipped(renderer, project, 1000);
     assertEquals(2, component.drawCount);
   }
 
@@ -493,29 +493,29 @@ public class DrawingManagerTest {
     Project project = new Project();
     CachedConductorComponent component = new CachedConductorComponent();
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
     // a component moved along by a drag is drawn directly on every frame...
-    drawCachedAndClipped(drawingManager, project, 1000, Set.of(component));
-    drawCachedAndClipped(drawingManager, project, 1000, Set.of(component));
+    drawCachedAndClipped(renderer, project, 1000, Set.of(component));
+    drawCachedAndClipped(renderer, project, 1000, Set.of(component));
     assertEquals(2, component.drawCount);
 
     // ...and leaves nothing in the cache, so the first ordinary repaint renders it afresh
-    drawCachedAndClipped(drawingManager, project, 1000);
+    drawCachedAndClipped(renderer, project, 1000);
     assertEquals(3, component.drawCount);
   }
 
-  private void drawCachedAndClipped(DrawingManager drawingManager, Project project, int size) {
-    drawCachedAndClipped(drawingManager, project, size, Collections.emptySet());
+  private void drawCachedAndClipped(ProjectRenderer renderer, Project project, int size) {
+    drawCachedAndClipped(renderer, project, size, Collections.emptySet());
   }
 
-  private void drawCachedAndClipped(DrawingManager drawingManager, Project project, int size,
+  private void drawCachedAndClipped(ProjectRenderer renderer, Project project, int size,
       Set<IDIYComponent<?>> movingComponents) {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
     // CanvasPanel clips its buffer to the visible rect before drawing
     g2d.setClip(0, 0, size, size);
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM, DrawOption.ENABLE_CACHING),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM, DrawOption.ENABLE_CACHING),
         RenderSettings.defaults(),
         null, null, Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null,
         null, false, movingComponents, 1.0, 1.0, new Rectangle2D.Double(0, 0, size, size));
@@ -651,8 +651,8 @@ public class DrawingManagerTest {
     ConductorComponent cut = new ConductorComponent(new Rectangle2D.Double(40, 0, 20, 10), false);
     project.getComponents().add(strip);
     project.getComponents().add(cut);
-    DrawingManager drawingManager = createDrawingManager();
-    drawVisibleRect(drawingManager, project, null);
+    ProjectRenderer renderer = createProjectRenderer();
+    drawVisibleRect(renderer, project, null);
 
     // the cut splits the strip in two for the netlist...
     assertEquals(2, continuityModel.getContinuityAreas(project).size());
@@ -745,9 +745,9 @@ public class DrawingManagerTest {
 
   @Test
   public void testPartBeingPlacedInMirrorSeenFromBelow() {
-    Percentage farSideAlpha = DrawingManager.FAR_SIDE_ALPHA;
+    Percentage farSideAlpha = ProjectRenderer.FAR_SIDE_ALPHA;
     // below the 50% of a part being placed, so that a far-side fade would show
-    DrawingManager.FAR_SIDE_ALPHA = new Percentage(20);
+    ProjectRenderer.FAR_SIDE_ALPHA = new Percentage(20);
     try {
       Project project = new Project();
       MockBoard board = new MockBoard();
@@ -760,11 +760,11 @@ public class DrawingManagerTest {
       SidePaintingComponent copper =
           new SidePaintingComponent(new Rectangle2D.Double(200, 200, 10, 10), PCBLayer._1);
 
-      DrawingManager drawingManager = createDrawingManager();
-      drawingManager.setSlotMirrorBoard(board);
+      ProjectRenderer renderer = createProjectRenderer();
+      renderer.setSlotMirrorBoard(board);
       BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
       Graphics2D g2d = img.createGraphics();
-      drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE),
+      renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE),
           RenderSettings.defaults(),
           null, null, Collections.emptyList(), Collections.emptySet(), Collections.emptySet(),
           null, Collections.singletonList(copper), false, Collections.emptySet(), 1.0, 1.0, null);
@@ -773,7 +773,7 @@ public class DrawingManagerTest {
       // drawn at the 50% of a part being placed, not faded further; the square lands at 610..620
       assertFaded(img, 205, 615, 0.5f);
     } finally {
-      DrawingManager.FAR_SIDE_ALPHA = farSideAlpha;
+      ProjectRenderer.FAR_SIDE_ALPHA = farSideAlpha;
     }
   }
 
@@ -784,10 +784,10 @@ public class DrawingManagerTest {
         new MountedComponent(new Rectangle2D.Double(200, 200, 10, 10), PCBLayer._1);
     project.getComponents().add(bottom);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project,
+    renderer.drawProject(g2d, project,
         EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE, DrawOption.LOCKED_ALPHA),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.singleton(bottom), Collections.emptySet(), null, null,
@@ -803,10 +803,10 @@ public class DrawingManagerTest {
     SidePaintingComponent bottom = new SidePaintingComponent(new Rectangle2D.Double(200, 200, 10, 10), PCBLayer._1);
     project.getComponents().add(bottom);
 
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project,
+    renderer.drawProject(g2d, project,
         EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE, DrawOption.LOCKED_ALPHA),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.singleton(bottom), Collections.emptySet(), null, null,
@@ -887,8 +887,8 @@ public class DrawingManagerTest {
         new SidePaintingComponent(new Rectangle2D.Double(150, 150, 10, 10), null);
     project.getComponents().add(board);
     project.getComponents().add(part);
-    DrawingManager drawingManager = createDrawingManager();
-    drawVisibleRect(drawingManager, project, null);
+    ProjectRenderer renderer = createProjectRenderer();
+    drawVisibleRect(renderer, project, null);
 
     // reflection across y = 410 puts the square at y 660..670
     Point2D inMirror = new Point2D.Double(155, 665);
@@ -927,10 +927,10 @@ public class DrawingManagerTest {
   }
 
   private BufferedImage renderSides(Project project, Set<DrawOption> drawOptions) {
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, drawOptions,
+    renderer.drawProject(g2d, project, drawOptions,
         RenderSettings.defaults(), null, null, Collections.emptyList(),
         Collections.emptySet(), Collections.emptySet(), null, null, false, Collections.emptySet(),
         1.0, 1.0, null);
@@ -945,12 +945,12 @@ public class DrawingManagerTest {
     ConductorComponent cut = new ConductorComponent(new Rectangle2D.Double(40, 0, 20, 10), false);
     project.getComponents().add(strip);
     project.getComponents().add(cut);
-    DrawingManager drawingManager = createDrawingManager();
-    drawVisibleRect(drawingManager, project, null);
+    ProjectRenderer renderer = createProjectRenderer();
+    drawVisibleRect(renderer, project, null);
 
     // an edit to the board records its areas again, after those of the cuts already on it
     areaIndex.invalidateComponent(strip);
-    drawVisibleRect(drawingManager, project, null);
+    drawVisibleRect(renderer, project, null);
 
     assertEquals(2, continuityModel.getContinuityAreas(project).size());
   }
@@ -962,9 +962,9 @@ public class DrawingManagerTest {
         .add(new ConductorComponent(new Rectangle2D.Double(0, 0, 300, 10), true));
     project.getComponents()
         .add(new SelfCullingConductorComponent(new Rectangle2D.Double(240, 0, 20, 10), false));
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    drawCachedAndClipped(drawingManager, project, 100);
+    drawCachedAndClipped(renderer, project, 100);
 
     assertEquals(2, continuityModel.getContinuityAreas(project).size());
   }
@@ -974,17 +974,17 @@ public class DrawingManagerTest {
     Project project = new Project();
     project.getComponents()
         .add(new ConductorComponent(new Rectangle2D.Double(0, 0, 100, 10), true));
-    DrawingManager drawingManager = createDrawingManager();
-    drawVisibleRect(drawingManager, project, null);
+    ProjectRenderer renderer = createProjectRenderer();
+    drawVisibleRect(renderer, project, null);
     continuityModel.findContinuityAreaAtPoint(project, new Point2D.Double(10, 5));
 
     // nothing was edited, the cut was only drawn for the first time, e.g. scrolled into view
     project.getComponents()
         .add(new ConductorComponent(new Rectangle2D.Double(40, 0, 20, 10), false));
-    drawVisibleRect(drawingManager, project, null);
+    drawVisibleRect(renderer, project, null);
     continuityModel.findContinuityAreaAtPoint(project, new Point2D.Double(10, 5));
 
-    BufferedImage img = render(drawingManager, project);
+    BufferedImage img = render(renderer, project);
     assertTrue(img.getRGB(10, 5) != img.getRGB(80, 5));
   }
 
@@ -993,9 +993,9 @@ public class DrawingManagerTest {
     ThemeCapturingComponent component = new ThemeCapturingComponent();
     Project project = new Project();
     project.getComponents().add(component);
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
-    BufferedImage img = render(drawingManager, project,
+    BufferedImage img = render(renderer, project,
         EnumSet.of(DrawOption.ZOOM, DrawOption.LIGHT_THEME), darkTheme());
 
     assertEquals(Color.white.getRGB(), img.getRGB(5, 5));
@@ -1004,28 +1004,28 @@ public class DrawingManagerTest {
 
   @Test
   public void testCanvasThemeKeptWithoutLightTheme() {
-    DrawingManager drawingManager = createDrawingManager();
+    ProjectRenderer renderer = createProjectRenderer();
 
     BufferedImage img =
-        render(drawingManager, new Project(), EnumSet.of(DrawOption.ZOOM), darkTheme());
+        render(renderer, new Project(), EnumSet.of(DrawOption.ZOOM), darkTheme());
 
     assertEquals(Color.black.getRGB(), img.getRGB(5, 5));
   }
 
-  private BufferedImage render(DrawingManager drawingManager, Project project) {
-    return render(drawingManager, project, EnumSet.of(DrawOption.ZOOM));
+  private BufferedImage render(ProjectRenderer renderer, Project project) {
+    return render(renderer, project, EnumSet.of(DrawOption.ZOOM));
   }
 
-  private BufferedImage render(DrawingManager drawingManager, Project project,
+  private BufferedImage render(ProjectRenderer renderer, Project project,
       Set<DrawOption> drawOptions) {
-    return render(drawingManager, project, drawOptions, RenderSettings.defaults());
+    return render(renderer, project, drawOptions, RenderSettings.defaults());
   }
 
-  private BufferedImage render(DrawingManager drawingManager, Project project,
+  private BufferedImage render(ProjectRenderer renderer, Project project,
       Set<DrawOption> drawOptions, RenderSettings settings) {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, drawOptions, settings, null, null,
+    renderer.drawProject(g2d, project, drawOptions, settings, null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
     g2d.dispose();
@@ -1037,7 +1037,7 @@ public class DrawingManagerTest {
   }
 
   private static float farSideAlpha() {
-    return (float) (DrawingManager.FAR_SIDE_ALPHA.getValue().doubleValue() / 100d);
+    return (float) (ProjectRenderer.FAR_SIDE_ALPHA.getValue().doubleValue() / 100d);
   }
 
   private static int red(BufferedImage img, int x, int y) {
@@ -1058,11 +1058,11 @@ public class DrawingManagerTest {
     assertEquals(background * (1 - alpha), red(img, x, y), 3);
   }
 
-  private void drawVisibleRect(DrawingManager drawingManager, Project project,
+  private void drawVisibleRect(ProjectRenderer renderer, Project project,
       Rectangle2D visibleRect) {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+    renderer.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
         RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, visibleRect);
