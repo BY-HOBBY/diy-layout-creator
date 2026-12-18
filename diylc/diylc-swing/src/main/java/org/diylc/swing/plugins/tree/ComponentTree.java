@@ -27,6 +27,7 @@ import java.awt.event.KeyEvent;
 import java.util.EnumSet;
 import javax.swing.JComponent;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import org.apache.log4j.Logger;
 import org.diylc.appframework.miscutils.ConfigurationManager;
 import org.diylc.appframework.miscutils.IConfigListener;
@@ -103,13 +104,22 @@ public class ComponentTree implements IPlugIn {
 
   @Override
   public EnumSet<EventType> getSubscribedEventTypes() {
-    return EnumSet.of(EventType.COMPONENT_CATEGORIES_CHANGED);
+    return EnumSet.of(EventType.COMPONENT_CATEGORIES_CHANGED, EventType.BUILDING_BLOCKS_CHANGED);
   }
 
   @Override
   public void processMessage(EventType eventType, Object... params) {
     if (eventType == EventType.COMPONENT_CATEGORIES_CHANGED) {
       getTreePanel().getTreeModel().refresh();
+    } else if (eventType == EventType.BUILDING_BLOCKS_CHANGED) {
+      // an import runs in the background and announces its blocks from there
+      SwingUtilities.invokeLater(new Runnable() {
+
+        @Override
+        public void run() {
+          getTreePanel().getTreeModel().refreshBlocks();
+        }
+      });
     }
   }
 }

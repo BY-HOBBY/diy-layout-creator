@@ -17,12 +17,30 @@
  */
 package org.diylc.presenter;
 
-import java.io.*;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.apache.log4j.Logger;
 import org.diylc.appframework.miscutils.IConfigurationManager;
+import org.diylc.appframework.simplemq.MessageDispatcher;
 
 import com.thoughtworks.xstream.XStream;
 import com.thoughtworks.xstream.io.xml.DomDriver;
@@ -32,34 +50,137 @@ import org.diylc.common.BlockInstantiationMode;
 import org.diylc.common.BuildingBlock;
 import org.diylc.common.BuildingBlockPackage;
 import org.diylc.common.ComponentType;
+import org.diylc.common.EventType;
+import org.diylc.common.Favorite;
+import org.diylc.common.Favorite.FavoriteType;
 import org.diylc.common.IBlockProcessor;
 import org.diylc.common.IPlugInPort;
 import org.diylc.common.IBlockProcessor.InvalidBlockException;
 import org.diylc.components.composite.CompositeComponent;
 import org.diylc.core.IDIYComponent;
 import org.diylc.core.ISwitch;
+import org.diylc.core.Project;
 import org.diylc.serialization.ProjectFileManager;
 
+/**
+ * Keeps building blocks as {@code .diy} files in the blocks folder, one block per file named
+ * after the block. The folder is the only place blocks live: it is scanned once at startup, and
+ * changes made from within the application keep the list of names up to date.
+ */
 public class BuildingBlockManager {
-
-  private static final String BLOCKS_FILE_NAME = "import-defaults/blocks.xml";
 
   private static final Logger LOG = Logger.getLogger(BuildingBlockManager.class);
 
-  private IConfigurationManager<?> configManager;
-  private XStream xStream;
-  private InstantiationManager instantiationManager;
+  private static final String BLOCKS_FILE_NAME = "import-defaults/blocks.xml";
+  private static final String BLOCK_FILE_EXTENSION = ".diy";
+  // characters that at least one supported platform does not allow in a file name
+  private static final Pattern UNSAFE_FILE_NAME_CHARS =
+      Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
+  // a leading dot hides the file, and Windows drops trailing dots and spaces
+  private static final Pattern UNSAFE_FILE_NAME_ENDS = Pattern.compile("^[.\\s]+|[.\\s]+$");
 
-  public BuildingBlockManager(IConfigurationManager<?> configManager, XStream xStream,
-      InstantiationManager instantiationManager) {
+  private IConfigurationManager<?> configManager;
+  private ProjectFileManager projectFileManager;
+  private InstantiationManager instantiationManager;
+  private MessageDispatcher<EventType> messageDispatcher;
+  private File blocksDirectory;
+  private List<String> blockNames = new ArrayList<String>();
+
+  public BuildingBlockManager(IConfigurationManager<?> configManager,
+      ProjectFileManager projectFileManager, InstantiationManager instantiationManager,
+      MessageDispatcher<EventType> messageDispatcher, File blocksDirectory) {
     super();
     this.configManager = configManager;
-    this.xStream = xStream;
+    this.projectFileManager = projectFileManager;
     this.instantiationManager = instantiationManager;
+    this.messageDispatcher = messageDispatcher;
+    this.blocksDirectory = blocksDirectory;
+  }
+
+  /**
+   * Runs once at startup: reads the blocks folder, moves blocks still kept in the configuration
+   * by an earlier version into it, and adds the factory blocks that are new since the last start.
+   */
+  public void initialize() {
+    if (!blocksDirectory.isDirectory() && !blocksDirectory.mkdirs()) {
+      LOG.error("Could not create the building blocks folder " + blocksDirectory);
+      return;
+    }
+    scanBlocks();
+    migrateConfigBlocks();
+    importDefaultBlocks();
+  }
+
+  public List<String> getBlockNames() {
+    return new ArrayList<String>(blockNames);
+  }
+
+  public File getBlockFile(String blockName) {
+    return new File(blocksDirectory, blockName + BLOCK_FILE_EXTENSION);
+  }
+
+  void scanBlocks() {
+    blockNames.clear();
+    File[] files = blocksDirectory.listFiles();
+    if (files != null) {
+      for (File file : files) {
+        String fileName = file.getName();
+        if (file.isFile() && !fileName.startsWith(".")
+            && fileName.endsWith(BLOCK_FILE_EXTENSION)) {
+          blockNames.add(
+              fileName.substring(0, fileName.length() - BLOCK_FILE_EXTENSION.length()));
+        }
+      }
+    }
+    Collections.sort(blockNames);
+  }
+
+  /**
+   * Writes every block an earlier version kept in the configuration to its own file and clears
+   * the configuration entry. Nothing is cleared unless every file was written, so a failed run is
+   * simply repeated on the next start.
+   */
+  @SuppressWarnings("unchecked")
+  void migrateConfigBlocks() {
+    Map<String, List<IDIYComponent<?>>> configBlocks =
+        (Map<String, List<IDIYComponent<?>>>) configManager.readObject(IBlockProcessor.BLOCKS_KEY,
+            null);
+    if (configBlocks == null) {
+      return;
+    }
+    // sorted, so that names that clash once made safe for the file system are numbered the same
+    // way on every run
+    Map<String, List<IDIYComponent<?>>> sortedBlocks =
+        new TreeMap<String, List<IDIYComponent<?>>>(configBlocks);
+    Map<String, String> renamed = new HashMap<String, String>();
+    List<String> written = new ArrayList<String>();
+    for (Map.Entry<String, List<IDIYComponent<?>>> entry : sortedBlocks.entrySet()) {
+      String name = uniqueName(toFileName(entry.getKey()));
+      try {
+        writeBlock(name, entry.getValue());
+      } catch (IOException e) {
+        LOG.error("Could not move building blocks out of the configuration", e);
+        // the retry would otherwise find these names taken and number them
+        for (String writtenName : written) {
+          getBlockFile(writtenName).delete();
+          blockNames.remove(writtenName);
+        }
+        return;
+      }
+      written.add(name);
+      addBlockName(name);
+      if (!name.equals(entry.getKey())) {
+        renamed.put(entry.getKey(), name);
+      }
+    }
+    renameReferences(renamed);
+    configManager.writeValue(IBlockProcessor.BLOCKS_KEY, null);
+    LOG.info(String.format("Moved %d building blocks from the configuration to %s",
+        written.size(), blocksDirectory));
   }
 
   @SuppressWarnings("unchecked")
-  public void importDefaultBlocks() {
+  void importDefaultBlocks() {
     try {
       InputStream inputStream = Presenter.class.getResourceAsStream("/" + BLOCKS_FILE_NAME);
       if (inputStream == null) {
@@ -75,23 +196,15 @@ public class BuildingBlockManager {
     }
   }
 
-  @SuppressWarnings("unchecked")
   void importDefaultBlocks(List<BuildingBlock> defaults) {
     LocalDateTime importDate = (LocalDateTime) configManager
         .readObject(IPlugInPort.DEFAULT_BLOCKS_IMPORT_DATE_KEY, LocalDateTime.MIN);
 
-    Map<String, List<IDIYComponent<?>>> blocksMap =
-        (Map<String, List<IDIYComponent<?>>>) configManager.readObject(IPlugInPort.BLOCKS_KEY,
-            null);
-    if (blocksMap == null) {
-      blocksMap = new HashMap<String, List<IDIYComponent<?>>>();
-    }
-
     // as with variants, the import date is the latest date in the bundled file rather than the
     // clock, and never moves backwards
     LocalDateTime newImportDate = importDate;
-    List<String> deletedNames = new ArrayList<String>();
     int importCount = 0;
+    boolean failed = false;
 
     for (BuildingBlock block : defaults) {
       if (block.getCreatedOn() != null && block.getCreatedOn().isAfter(newImportDate)) {
@@ -104,63 +217,94 @@ public class BuildingBlockManager {
       // entry when the block has not been deleted
       boolean created = block.getCreatedOn() == null ? block.getDeletedOn() == null
           : importDate.compareTo(block.getCreatedOn()) < 0;
-      boolean deleted =
-          block.getDeletedOn() != null && importDate.compareTo(block.getDeletedOn()) < 0;
-      if (deleted && !created) {
-        if (blocksMap.remove(block.getName()) != null) {
-          deletedNames.add(block.getName());
+      // a withdrawn factory block is left alone: once copied, the file belongs to the user
+      if (!created || block.getDeletedOn() != null) {
+        continue;
+      }
+      String name = toFileName(block.getName());
+      // a user who had the block before the import date existed keeps their copy, edited or
+      // not, and one who deleted it gets it back once
+      if (findBlockName(name) == null) {
+        try {
+          writeBlock(name, block.getComponents());
+          addBlockName(name);
+          importCount++;
+        } catch (IOException e) {
+          LOG.error("Could not write default building block " + name, e);
+          failed = true;
         }
-      } else if (created && block.getDeletedOn() == null
-          && !blocksMap.containsKey(block.getName())) {
-        // a user who had the block before the import date existed keeps their copy, edited or
-        // not, and one who deleted it gets it back once
-        blocksMap.put(block.getName(), new ArrayList<IDIYComponent<?>>(block.getComponents()));
-        importCount++;
       }
     }
 
     // the flag stays so that older versions, which know nothing else, do not import again
     configManager.writeValue(IPlugInPort.DEFAULT_BLOCKS_IMPORTED_KEY, true);
-    configManager.writeValue(IPlugInPort.DEFAULT_BLOCKS_IMPORT_DATE_KEY, newImportDate);
-    configManager.writeValue(IPlugInPort.BLOCKS_KEY, blocksMap);
-    for (String name : deletedNames) {
-      removeFromRecent(name);
+    // keeping the old date makes the next start try a block that could not be written again
+    if (!failed) {
+      configManager.writeValue(IPlugInPort.DEFAULT_BLOCKS_IMPORT_DATE_KEY, newImportDate);
     }
     if (importCount > 0) {
       LOG.info(String.format("Imported %d default building blocks", importCount));
     }
-    if (!deletedNames.isEmpty()) {
-      LOG.info(String.format("Deleted %d withdrawn default building blocks", deletedNames.size()));
-    }
   }
 
-  @SuppressWarnings("unchecked")
   public int importBlocks(String fileName) throws IOException {
     LOG.debug(String.format("importBlocks(%s)", fileName));
-    BufferedInputStream in = new BufferedInputStream(new FileInputStream(fileName));
+    File file = new File(fileName);
+    if (file.getName().toLowerCase().endsWith(BLOCK_FILE_EXTENSION)) {
+      importBlockFile(file);
+      fireBlocksChanged();
+      return 1;
+    }
 
-    BuildingBlockPackage pkg = (BuildingBlockPackage) xStream.fromXML(in);
-    
+    BufferedInputStream in = new BufferedInputStream(new FileInputStream(fileName));
+    BuildingBlockPackage pkg = (BuildingBlockPackage) projectFileManager.getXStream().fromXML(in);
     in.close();
 
-    if (pkg == null || pkg.getBlocks().isEmpty())
+    if (pkg == null || pkg.getBlocks().isEmpty()) {
       return 0;
-
-    Map<String, List<IDIYComponent<?>>> blocks =
-        (Map<String, List<IDIYComponent<?>>>) configManager.readObject(IBlockProcessor.BLOCKS_KEY, null);
-    if (blocks == null) {
-      blocks = new HashMap<String, List<IDIYComponent<?>>>();
     }
 
     for (Map.Entry<String, List<IDIYComponent<?>>> entry : pkg.getBlocks().entrySet()) {
-      blocks.put(entry.getKey() + " [" + pkg.getOwner() + "]", entry.getValue());
+      String name = toFileName(entry.getKey() + " [" + pkg.getOwner() + "]");
+      removeDifferentlyCased(name);
+      writeBlock(name, entry.getValue());
+      addBlockName(name);
     }
-
-    configManager.writeValue(IBlockProcessor.BLOCKS_KEY, blocks);
+    fireBlocksChanged();
 
     LOG.info(String.format("Loaded building blocks for %d components", pkg.getBlocks().size()));
 
     return pkg.getBlocks().size();
+  }
+
+  private void importBlockFile(File file) throws IOException {
+    try {
+      // reading it first keeps anything that is not a project out of the blocks folder
+      projectFileManager.readProjectFromFile(file.getAbsolutePath(), new ArrayList<String>());
+    } catch (Exception e) {
+      throw new IOException(e.getMessage(), e);
+    }
+    String fileName = file.getName();
+    String name =
+        toFileName(fileName.substring(0, fileName.length() - BLOCK_FILE_EXTENSION.length()));
+    removeDifferentlyCased(name);
+    Files.copy(file.toPath(), getBlockFile(name).toPath(), StandardCopyOption.REPLACE_EXISTING);
+    addBlockName(name);
+  }
+
+  public void exportBlocks(List<String> names, String owner, String fileName)
+      throws IOException {
+    Map<String, List<IDIYComponent<?>>> blocks = new HashMap<String, List<IDIYComponent<?>>>();
+    for (String name : names) {
+      try {
+        blocks.put(name, readBlock(name));
+      } catch (InvalidBlockException e) {
+        throw new IOException("Could not read building block " + name, e);
+      }
+    }
+    BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(fileName));
+    ProjectFileManager.xStreamSerializer.toXML(new BuildingBlockPackage(blocks, owner), out);
+    out.close();
   }
 
   /**
@@ -175,13 +319,7 @@ public class BuildingBlockManager {
       List<IDIYComponent<?>> existingComponents, BlockInstantiationMode mode)
       throws InvalidBlockException {
     LOG.debug(String.format("loadBlock(%s, %s)", blockName, mode));
-    Map<String, List<IDIYComponent<?>>> blocks = (Map<String, List<IDIYComponent<?>>>) configManager
-        .readObject(IPlugInPort.BLOCKS_KEY, null);
-    if (blocks == null)
-      throw new InvalidBlockException();
-    Collection<IDIYComponent<?>> components = blocks.get(blockName);
-    if (components == null)
-      throw new InvalidBlockException();
+    Collection<IDIYComponent<?>> components = readBlock(blockName);
     // clear potential control point every time!
     instantiationManager.setPotentialControlPoint(null);
 
@@ -240,14 +378,10 @@ public class BuildingBlockManager {
     return Collections.singletonList((IDIYComponent<?>) composite);
   }
 
-  @SuppressWarnings("unchecked")
   public void saveSelectionAsBlock(String blockName,
-      Collection<IDIYComponent<?>> selectedComponents, List<IDIYComponent<?>> allComponents) {
+      Collection<IDIYComponent<?>> selectedComponents, List<IDIYComponent<?>> allComponents)
+      throws IOException {
     LOG.debug(String.format("saveSelectionAsBlock(%s)", blockName));
-    Map<String, List<IDIYComponent<?>>> blocks = (Map<String, List<IDIYComponent<?>>>) configManager
-        .readObject(IBlockProcessor.BLOCKS_KEY, null);
-    if (blocks == null)
-      blocks = new HashMap<String, List<IDIYComponent<?>>>();
     List<IDIYComponent<?>> blockComponents = new ArrayList<IDIYComponent<?>>(selectedComponents);
     Collections.sort(blockComponents, new Comparator<IDIYComponent<?>>() {
 
@@ -256,7 +390,6 @@ public class BuildingBlockManager {
         return Integer.valueOf(allComponents.indexOf(o1)).compareTo(allComponents.indexOf(o2));
       }
     });
-    blocks.put(blockName, blockComponents);
 
     if (System.getProperty("org.diylc.WriteStaticBlocks", "false").equalsIgnoreCase("true")) {
       BuildingBlock defaultBlock = new BuildingBlock(blockName, blockComponents);
@@ -274,20 +407,167 @@ public class BuildingBlockManager {
         LOG.error("Could not save default blocks", e);
       }
     } else {
-      configManager.writeValue(IBlockProcessor.BLOCKS_KEY, blocks);
+      String name = toFileName(blockName);
+      removeDifferentlyCased(name);
+      writeBlock(name, blockComponents);
+      addBlockName(name);
+      fireBlocksChanged();
     }
   }
-  
-  @SuppressWarnings("unchecked")
+
   public void deleteBlock(String blockName) {
     LOG.debug(String.format("deleteBlock(%s)", blockName));
-    Map<String, List<IDIYComponent<?>>> blocks =
-        (Map<String, List<IDIYComponent<?>>>) configManager.readObject(IBlockProcessor.BLOCKS_KEY, null);
-    if (blocks != null) {
-      blocks.remove(blockName);
-      configManager.writeValue(IBlockProcessor.BLOCKS_KEY, blocks);
+    File file = getBlockFile(blockName);
+    if (file.exists() && !file.delete()) {
+      LOG.error("Could not delete building block file " + file);
+      return;
     }
+    blockNames.remove(blockName);
     removeFromRecent(blockName);
+    fireBlocksChanged();
+  }
+
+  /**
+   * Adds a block saved from the editor to the list, typically one opened for editing and saved
+   * under another name in the blocks folder.
+   */
+  public void projectSaved(String fileName) {
+    if (!isBlockFile(fileName)) {
+      return;
+    }
+    String name = new File(fileName).getName();
+    String blockName = name.substring(0, name.length() - BLOCK_FILE_EXTENSION.length());
+    if (!blockNames.contains(blockName)) {
+      addBlockName(blockName);
+      fireBlocksChanged();
+    }
+  }
+
+  public boolean isBlockFile(String fileName) {
+    File file = new File(fileName).getAbsoluteFile();
+    return file.getName().endsWith(BLOCK_FILE_EXTENSION)
+        && blocksDirectory.getAbsoluteFile().equals(file.getParentFile());
+  }
+
+  /**
+   * Makes a block name usable as a file name on every supported platform.
+   */
+  static String toFileName(String blockName) {
+    String name = UNSAFE_FILE_NAME_CHARS.matcher(blockName).replaceAll("-");
+    name = UNSAFE_FILE_NAME_ENDS.matcher(name).replaceAll("");
+    return name.isEmpty() ? "Block" : name;
+  }
+
+  private List<IDIYComponent<?>> readBlock(String blockName) throws InvalidBlockException {
+    try {
+      return projectFileManager
+          .readProjectFromFile(getBlockFile(blockName).getAbsolutePath(), new ArrayList<String>())
+          .getComponents();
+    } catch (Exception e) {
+      LOG.error("Could not read building block " + blockName, e);
+      throw new InvalidBlockException();
+    }
+  }
+
+  private void writeBlock(String name, Collection<IDIYComponent<?>> components)
+      throws IOException {
+    Project project = new Project();
+    project.setTitle(name);
+    if (components != null) {
+      project.getComponents().addAll(components);
+    }
+    project.setFileVersion(Presenter.getCurrentVersion());
+    projectFileManager.writeProjectToFile(project, getBlockFile(name).getAbsolutePath());
+  }
+
+  // file names are compared without case, because macOS and Windows do
+  private String findBlockName(String name) {
+    for (String blockName : blockNames) {
+      if (blockName.equalsIgnoreCase(name)) {
+        return blockName;
+      }
+    }
+    return null;
+  }
+
+  private String uniqueName(String name) {
+    String candidate = name;
+    int i = 2;
+    while (findBlockName(candidate) != null) {
+      candidate = name + " (" + i++ + ")";
+    }
+    return candidate;
+  }
+
+  // replacing "Preamp" with "preamp" must not leave both behind on a case-sensitive file system
+  private void removeDifferentlyCased(String name) {
+    String existing = findBlockName(name);
+    if (existing != null && !existing.equals(name)) {
+      getBlockFile(existing).delete();
+      blockNames.remove(existing);
+    }
+  }
+
+  private void addBlockName(String name) {
+    if (!blockNames.contains(name)) {
+      blockNames.add(name);
+      Collections.sort(blockNames);
+    }
+  }
+
+  private void fireBlocksChanged() {
+    if (messageDispatcher != null) {
+      messageDispatcher.dispatchMessage(EventType.BUILDING_BLOCKS_CHANGED, getBlockNames());
+    }
+  }
+
+  // the recently used list, the favorites and the keyboard shortcuts all refer to blocks by name
+  @SuppressWarnings("unchecked")
+  private void renameReferences(Map<String, String> renamed) {
+    if (renamed.isEmpty()) {
+      return;
+    }
+    List<String> recent =
+        (List<String>) configManager.readObject(IPlugInPort.RECENT_COMPONENTS_KEY, null);
+    if (recent != null) {
+      for (int i = 0; i < recent.size(); i++) {
+        recent.set(i, renameIdentifier(recent.get(i), renamed));
+      }
+      configManager.writeValue(IPlugInPort.RECENT_COMPONENTS_KEY, recent);
+    }
+
+    List<Favorite> favorites =
+        (List<Favorite>) configManager.readObject(IPlugInPort.FAVORITES_KEY, null);
+    if (favorites != null) {
+      for (int i = 0; i < favorites.size(); i++) {
+        Favorite favorite = favorites.get(i);
+        if (favorite.getType() == FavoriteType.Block
+            && renamed.containsKey(favorite.getName())) {
+          favorites.set(i, new Favorite(FavoriteType.Block, renamed.get(favorite.getName())));
+        }
+      }
+      configManager.writeValue(IPlugInPort.FAVORITES_KEY, favorites);
+    }
+
+    Map<String, String> shortcuts =
+        (Map<String, String>) configManager.readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
+    if (shortcuts != null) {
+      for (Map.Entry<String, String> entry : shortcuts.entrySet()) {
+        entry.setValue(renameIdentifier(entry.getValue(), renamed));
+      }
+      configManager.writeValue(IPlugInPort.COMPONENT_SHORTCUT_KEY, shortcuts);
+    }
+  }
+
+  private static String renameIdentifier(String identifier, Map<String, String> renamed) {
+    if (identifier != null && identifier.startsWith(IBlockProcessor.BLOCK_PREFIX)) {
+      String newName =
+          renamed.get(identifier.substring(IBlockProcessor.BLOCK_PREFIX.length()));
+      if (newName != null) {
+        return IBlockProcessor.BLOCK_PREFIX + newName;
+      }
+    }
+    return identifier;
   }
 
   // drop the block from the recently used list too, so it doesn't linger as a dead entry

@@ -23,44 +23,48 @@ package org.diylc.presenter;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.geom.Point2D;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import org.diylc.appframework.miscutils.IConfigListener;
-import org.diylc.appframework.miscutils.IConfigurationManager;
+import org.diylc.appframework.simplemq.MessageDispatcher;
 import org.diylc.common.BuildingBlock;
-import org.diylc.common.IBlockProcessor;
+import org.diylc.common.EventType;
 import org.diylc.common.IPlugInPort;
 import org.diylc.core.IDIYComponent;
+import org.diylc.serialization.ProjectFileManager;
 import org.diylc.testcomponents.TwoPointTestComponent;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 /**
- * Covers {@link BuildingBlockManager#importDefaultBlocks(List)}: factory blocks reach existing
- * users by their {@code createdOn}, withdrawn ones leave by their {@code deletedOn}, and the
- * recorded import date comes from the bundled file rather than the clock.
+ * Covers {@link BuildingBlockManager#importDefaultBlocks(List)}: factory blocks reach the blocks
+ * folder by their {@code createdOn}, withdrawn ones stay where they are, and the recorded import
+ * date comes from the bundled file rather than the clock.
  */
 public class DefaultBlockImportTest {
 
   private static final LocalDateTime OLDER_RELEASE = LocalDateTime.of(2026, 1, 1, 0, 0);
   private static final LocalDateTime NEWER_RELEASE = LocalDateTime.of(2026, 6, 1, 0, 0);
 
+  @Rule
+  public TemporaryFolder folder = new TemporaryFolder();
+
   private MapConfigurationManager configManager;
+  private ProjectFileManager projectFileManager;
   private BuildingBlockManager manager;
 
   @Before
   public void setUp() {
     configManager = new MapConfigurationManager();
-    manager = new BuildingBlockManager(configManager, null, null);
+    projectFileManager = new ProjectFileManager(new MessageDispatcher<EventType>(true));
+    manager = createManager();
   }
 
   @Test
@@ -68,26 +72,21 @@ public class DefaultBlockImportTest {
     manager.importDefaultBlocks(
         Arrays.asList(block("Old", OLDER_RELEASE), block("New", NEWER_RELEASE)));
 
-    assertTrue(blocks().containsKey("Old"));
-    assertTrue(blocks().containsKey("New"));
+    assertEquals(Arrays.asList("New", "Old"), manager.getBlockNames());
+    assertTrue(manager.getBlockFile("Old").isFile());
+    assertTrue(manager.getBlockFile("New").isFile());
     assertEquals(NEWER_RELEASE, importDate());
     assertTrue(configManager.readBoolean(IPlugInPort.DEFAULT_BLOCKS_IMPORTED_KEY, false));
   }
 
   @Test
-  public void configFromTheOneTimeImportGetsTheMissingBlocksWithoutDuplicates() {
-    List<IDIYComponent<?>> kept = components();
-    Map<String, List<IDIYComponent<?>>> userBlocks = new HashMap<String, List<IDIYComponent<?>>>();
-    userBlocks.put("Old", kept);
-    configManager.writeValue(IPlugInPort.BLOCKS_KEY, userBlocks);
-    configManager.writeValue(IPlugInPort.DEFAULT_BLOCKS_IMPORTED_KEY, true);
+  public void blocksImportedEarlierAreFoundByTheScanOnTheNextStart() {
+    manager.importDefaultBlocks(Arrays.asList(block("Old", OLDER_RELEASE)));
 
-    manager.importDefaultBlocks(
-        Arrays.asList(block("Old", OLDER_RELEASE), block("New", OLDER_RELEASE)));
+    BuildingBlockManager restarted = createManager();
+    restarted.initialize();
 
-    assertEquals(2, blocks().size());
-    assertSame(kept, blocks().get("Old"));
-    assertTrue(blocks().containsKey("New"));
+    assertTrue(restarted.getBlockNames().contains("Old"));
   }
 
   @Test
@@ -96,7 +95,7 @@ public class DefaultBlockImportTest {
     manager.importDefaultBlocks(
         Arrays.asList(block("Old", OLDER_RELEASE), block("New", NEWER_RELEASE)));
 
-    assertTrue(blocks().containsKey("New"));
+    assertTrue(manager.getBlockNames().contains("New"));
     assertEquals(NEWER_RELEASE, importDate());
   }
 
@@ -112,47 +111,34 @@ public class DefaultBlockImportTest {
   @Test
   public void factoryBlockDeletedByTheUserIsNotImportedAgain() {
     manager.importDefaultBlocks(Arrays.asList(block("Old", OLDER_RELEASE)));
-    blocks().remove("Old");
+    manager.deleteBlock("Old");
 
     manager.importDefaultBlocks(Arrays.asList(block("Old", OLDER_RELEASE)));
 
-    assertFalse(blocks().containsKey("Old"));
+    assertFalse(manager.getBlockNames().contains("Old"));
+    assertFalse(manager.getBlockFile("Old").exists());
   }
 
   @Test
-  public void userBlockOfTheSameNameIsKept() {
-    List<IDIYComponent<?>> own = components();
-    Map<String, List<IDIYComponent<?>>> userBlocks = new HashMap<String, List<IDIYComponent<?>>>();
-    userBlocks.put("New", own);
-    configManager.writeValue(IPlugInPort.BLOCKS_KEY, userBlocks);
+  public void userBlockOfTheSameNameIsKeptWhateverItsCase() throws Exception {
+    List<IDIYComponent<?>> own = components("MINE");
+    manager.saveSelectionAsBlock("new", own, own);
 
     manager.importDefaultBlocks(Arrays.asList(block("New", OLDER_RELEASE)));
 
-    assertSame(own, blocks().get("New"));
+    assertEquals(Arrays.asList("new"), manager.getBlockNames());
+    assertEquals("MINE", readComponents("new").get(0).getName());
   }
 
   @Test
-  public void withdrawnBlockIsRemovedFromTheRecentlyUsedListToo() {
+  public void withdrawnBlockStaysInTheFolder() {
     manager.importDefaultBlocks(Arrays.asList(block("Old", OLDER_RELEASE)));
-    List<String> recent =
-        new ArrayList<String>(Arrays.asList(IBlockProcessor.BLOCK_PREFIX + "Old"));
-    configManager.writeValue(IPlugInPort.RECENT_COMPONENTS_KEY, recent);
 
     manager.importDefaultBlocks(Arrays.asList(withdrawn("Old", NEWER_RELEASE)));
 
-    assertFalse(blocks().containsKey("Old"));
-    assertTrue(recent.isEmpty());
+    assertTrue(manager.getBlockNames().contains("Old"));
+    assertTrue(manager.getBlockFile("Old").isFile());
     assertEquals(NEWER_RELEASE, importDate());
-  }
-
-  @Test
-  public void blockRecreatedByTheUserAfterTheWithdrawalIsKept() {
-    manager.importDefaultBlocks(Arrays.asList(withdrawn("Old", OLDER_RELEASE)));
-    blocks().put("Old", components());
-
-    manager.importDefaultBlocks(Arrays.asList(withdrawn("Old", OLDER_RELEASE)));
-
-    assertTrue(blocks().containsKey("Old"));
   }
 
   @Test
@@ -162,13 +148,36 @@ public class DefaultBlockImportTest {
 
     manager.importDefaultBlocks(Arrays.asList(shortLived));
 
-    assertFalse(blocks().containsKey("Short-lived"));
+    assertFalse(manager.getBlockNames().contains("Short-lived"));
   }
 
-  @SuppressWarnings("unchecked")
-  private Map<String, List<IDIYComponent<?>>> blocks() {
-    return (Map<String, List<IDIYComponent<?>>>) configManager.readObject(IPlugInPort.BLOCKS_KEY,
-        null);
+  @Test
+  public void nameThatIsNotAValidFileNameIsMadeSafe() {
+    manager.importDefaultBlocks(Arrays.asList(block("TO-92 w/ 3 Leads", OLDER_RELEASE)));
+
+    assertEquals(Arrays.asList("TO-92 w- 3 Leads"), manager.getBlockNames());
+  }
+
+  @Test
+  public void blockThatCouldNotBeWrittenIsTriedAgainOnTheNextStart() throws Exception {
+    // a folder in the way of the temporary file makes the write fail
+    folder.newFolder("New.diy.temp");
+
+    manager.importDefaultBlocks(Arrays.asList(block("New", NEWER_RELEASE)));
+
+    assertFalse(manager.getBlockNames().contains("New"));
+    assertEquals(null, importDate());
+  }
+
+  private BuildingBlockManager createManager() {
+    return new BuildingBlockManager(configManager, projectFileManager, new InstantiationManager(),
+        null, folder.getRoot());
+  }
+
+  private List<IDIYComponent<?>> readComponents(String blockName) throws Exception {
+    return projectFileManager.readProjectFromFile(
+        manager.getBlockFile(blockName).getAbsolutePath(), new ArrayList<String>())
+        .getComponents();
   }
 
   private LocalDateTime importDate() {
@@ -176,13 +185,13 @@ public class DefaultBlockImportTest {
         null);
   }
 
-  private static List<IDIYComponent<?>> components() {
+  private static List<IDIYComponent<?>> components(String name) {
     return new ArrayList<IDIYComponent<?>>(Arrays.asList(
-        new TwoPointTestComponent("R1", new Point2D.Double(0, 0), new Point2D.Double(10, 0))));
+        new TwoPointTestComponent(name, new Point2D.Double(0, 0), new Point2D.Double(10, 0))));
   }
 
   private static BuildingBlock block(String name, LocalDateTime createdOn) {
-    BuildingBlock block = new BuildingBlock(name, components());
+    BuildingBlock block = new BuildingBlock(name, components("R1"));
     block.setCreatedOn(createdOn);
     return block;
   }
@@ -191,56 +200,5 @@ public class DefaultBlockImportTest {
     BuildingBlock block = new BuildingBlock(name, null);
     block.setDeletedOn(deletedOn);
     return block;
-  }
-
-  private static class MapConfigurationManager implements IConfigurationManager<Object> {
-
-    private final Map<String, Object> values = new HashMap<String, Object>();
-
-    @Override
-    public void addConfigListener(String key, IConfigListener listener) {}
-
-    @Override
-    public boolean readBoolean(String key, boolean defaultValue) {
-      return (Boolean) readObject(key, defaultValue);
-    }
-
-    @Override
-    public String readString(String key, String defaultValue) {
-      return (String) readObject(key, defaultValue);
-    }
-
-    @Override
-    public int readInt(String key, int defaultValue) {
-      return (Integer) readObject(key, defaultValue);
-    }
-
-    @Override
-    public float readFloat(String key, float defaultValue) {
-      return (Float) readObject(key, defaultValue);
-    }
-
-    @Override
-    public double readDouble(String key, double defaultValue) {
-      return (Double) readObject(key, defaultValue);
-    }
-
-    @Override
-    public Object readObject(String key, Object defaultValue) {
-      return values.containsKey(key) ? values.get(key) : defaultValue;
-    }
-
-    @Override
-    public void writeValue(String key, Object value) {
-      values.put(key, value);
-    }
-
-    @Override
-    public Object getSerializer() {
-      return null;
-    }
-
-    @Override
-    public void initialize(String appName) {}
   }
 }

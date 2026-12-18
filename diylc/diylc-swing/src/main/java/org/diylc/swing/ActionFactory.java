@@ -146,8 +146,8 @@ public class ActionFactory {
     return new ImportVariantsAction(swingUI, plugInPort);
   }
 
-  public ExportBlocksAction createExportBlocksAction(ISwingUI swingUI) {
-    return new ExportBlocksAction(swingUI);
+  public ExportBlocksAction createExportBlocksAction(ISwingUI swingUI, IPlugInPort plugInPort) {
+    return new ExportBlocksAction(swingUI, plugInPort);
   }
 
   public ImportBlocksAction createImportBlocksAction(ISwingUI swingUI, IPlugInPort plugInPort) {

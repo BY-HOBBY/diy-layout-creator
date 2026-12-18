@@ -58,8 +58,8 @@ import org.diylc.presenter.ComparatorFactory;
 import org.diylc.presenter.ComponentProcessor;
 import org.diylc.swing.ISwingUI;
 import org.diylc.utils.IconLoader;
-import org.diylc.swing.plugins.tree.TreePanel;
 import org.diylc.swing.plugins.tree.TreePanel.DeleteBlockAction;
+import org.diylc.swing.plugins.tree.TreePanel.EditBlockAction;
 import org.diylc.swing.plugins.tree.TreePanel.InsertBlockAsGroupAction;
 import org.diylc.swing.plugins.tree.TreePanel.SelectAllAction;
 
@@ -195,36 +195,7 @@ class ComponentTabbedPane extends JTabbedPane {
       for (ComponentType c : e.getValue())
         typesByClass.put(c.getInstanceClass().getCanonicalName(), c);
 
-    // load building blocks
-    ConfigurationManager.getInstance().addConfigListener(IPlugInPort.BLOCKS_KEY,
-        new IConfigListener() {
-
-          @Override
-          public void valueChanged(String key, Object value) {
-            Map<String, List<IDIYComponent<?>>> newBlocks =
-                (Map<String, List<IDIYComponent<?>>>) value;
-            if (newBlocks != null) {
-              List<String> blockNames = new ArrayList<String>(newBlocks.keySet());
-              Collections.sort(blockNames);
-              if (!blockNames.equals(ComponentTabbedPane.this.blocks)) {
-                LOG.info("Detected block change");
-                ComponentTabbedPane.this.blocks = blockNames;
-                refreshBuildingBlocksToolbar();
-              } else
-                LOG.info("Detected no block change");
-            } else
-              LOG.info("Detected no block change");
-          }
-        });
-    Map<String, List<IDIYComponent<?>>> newBlocks =
-        (Map<String, List<IDIYComponent<?>>>) ConfigurationManager.getInstance()
-            .readObject(IPlugInPort.BLOCKS_KEY, null);
-    if (newBlocks == null)
-      this.blocks = new ArrayList<String>();
-    else {
-      this.blocks = new ArrayList<String>(newBlocks.keySet());
-      Collections.sort(this.blocks);
-    }
+    this.blocks = plugInPort.getBlockNames();
 
     ConfigurationManager.getInstance().addConfigListener(IPlugInPort.FAVORITES_KEY,
         new IConfigListener() {
@@ -374,6 +345,14 @@ class ComponentTabbedPane extends JTabbedPane {
     }
   }
 
+  public void refreshBlocks() {
+    List<String> blockNames = plugInPort.getBlockNames();
+    if (!blockNames.equals(this.blocks)) {
+      this.blocks = blockNames;
+      refreshBuildingBlocksToolbar();
+    }
+  }
+
   private void refreshBuildingBlocksToolbar() {
     Container toolbar = getBuildingBlocksToolbar();
     toolbar.removeAll();
@@ -420,7 +399,7 @@ class ComponentTabbedPane extends JTabbedPane {
           @Override
           public void actionPerformed(ActionEvent e) {
             HashMap<String, String> map = (HashMap<String, String>) ConfigurationManager
-                .getInstance().readObject(TreePanel.COMPONENT_SHORTCUT_KEY, null);
+                .getInstance().readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
             if (map == null)
               map = new HashMap<String, String>();
 
@@ -431,12 +410,12 @@ class ComponentTabbedPane extends JTabbedPane {
                 it.remove();
             }
 
-            ConfigurationManager.getInstance().writeValue(TreePanel.COMPONENT_SHORTCUT_KEY, map);
+            ConfigurationManager.getInstance().writeValue(IPlugInPort.COMPONENT_SHORTCUT_KEY, map);
           }
         });
 
         HashMap<String, String> map = (HashMap<String, String>) ConfigurationManager
-            .getInstance().readObject(TreePanel.COMPONENT_SHORTCUT_KEY, null);
+            .getInstance().readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
         noneItem.setSelected(map == null);
         shortcutSubmenu.add(noneItem);
 
@@ -447,7 +426,7 @@ class ComponentTabbedPane extends JTabbedPane {
             @Override
             public void actionPerformed(ActionEvent e) {
               HashMap<String, String> map = (HashMap<String, String>) ConfigurationManager
-                  .getInstance().readObject(TreePanel.COMPONENT_SHORTCUT_KEY, null);
+                  .getInstance().readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
               if (map == null)
                 map = new HashMap<String, String>();
 
@@ -463,7 +442,8 @@ class ComponentTabbedPane extends JTabbedPane {
 
               map.put(item.getText(), identifier);
 
-              ConfigurationManager.getInstance().writeValue(TreePanel.COMPONENT_SHORTCUT_KEY, map);
+              ConfigurationManager.getInstance().writeValue(
+                  IPlugInPort.COMPONENT_SHORTCUT_KEY, map);
             }
           });
           
@@ -532,6 +512,7 @@ class ComponentTabbedPane extends JTabbedPane {
           }
         } else {
           variantPopup.add(new InsertBlockAsGroupAction(plugInPort, blockName));
+          variantPopup.add(new EditBlockAction(plugInPort, swingUI, blockName));
           variantPopup.add(shortcutSubmenu);
           variantPopup.add(new DeleteBlockAction(plugInPort, swingUI, blockName));
         }

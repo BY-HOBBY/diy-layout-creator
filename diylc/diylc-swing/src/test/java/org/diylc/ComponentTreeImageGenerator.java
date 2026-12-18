@@ -31,6 +31,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -52,7 +53,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.diylc.appframework.miscutils.ConfigurationManager;
 import org.diylc.appframework.miscutils.InMemoryConfigurationManager;
+import org.diylc.appframework.simplemq.MessageDispatcher;
 import org.diylc.common.ComponentType;
+import org.diylc.common.EventType;
 import org.diylc.common.Favorite;
 import org.diylc.common.Favorite.FavoriteType;
 import org.diylc.common.IBlockProcessor;
@@ -99,6 +102,7 @@ public class ComponentTreeImageGenerator {
   private TreePanel treePanel;
   private JTree tree;
   private Set<String> categories;
+  private List<String> blockNames = new ArrayList<String>();
 
   public ComponentTreeImageGenerator(Config config, File outputDirectory) {
     this.config = config;
@@ -159,7 +163,16 @@ public class ComponentTreeImageGenerator {
   }
 
   private void run() throws IOException {
-    Presenter presenter = new Presenter(new MockView(), InMemoryConfigurationManager.getInstance());
+    // the tree lists the blocks the presenter reports, which are the factory blocks read below
+    // rather than whatever is in the blocks folder of the machine running this
+    Presenter presenter =
+        new Presenter(new MockView(), InMemoryConfigurationManager.getInstance()) {
+
+          @Override
+          public List<String> getBlockNames() {
+            return blockNames;
+          }
+        };
     categories = new HashSet<String>(presenter.getVisibleComponentTypes().keySet());
     if (config.includeSpecialFolders()) {
       populateSpecialFolders(presenter);
@@ -227,7 +240,7 @@ public class ComponentTreeImageGenerator {
    * reads them from {@link ConfigurationManager} when it is created, so this has to run before.
    * Only the blocks are imported, not the default variants, which would change the other images.
    */
-  private void populateSpecialFolders(Presenter presenter) {
+  private void populateSpecialFolders(Presenter presenter) throws IOException {
     Set<String> classNames = new HashSet<String>();
     for (List<ComponentType> types : presenter.getComponentTypes().values()) {
       for (ComponentType type : types) {
@@ -235,8 +248,12 @@ public class ComponentTreeImageGenerator {
       }
     }
     ConfigurationManager configManager = ConfigurationManager.getInstance();
-    new BuildingBlockManager(configManager, ProjectFileManager.xStreamSerializer,
-        new InstantiationManager()).importDefaultBlocks();
+    BuildingBlockManager blockManager = new BuildingBlockManager(
+        new InMemoryConfigurationManager(),
+        new ProjectFileManager(new MessageDispatcher<EventType>(true)), new InstantiationManager(),
+        null, Files.createTempDirectory("diylc-blocks").toFile());
+    blockManager.initialize();
+    blockNames = blockManager.getBlockNames();
 
     List<Favorite> favorites = new ArrayList<Favorite>();
     for (String className : config.favorites()) {

@@ -44,7 +44,6 @@ import org.diylc.common.IBlockProcessor;
 import org.diylc.common.IPlugInPort;
 import org.diylc.common.Favorite.FavoriteType;
 import org.diylc.common.IBlockProcessor.InvalidBlockException;
-import org.diylc.core.IDIYComponent;
 
 public class CustomTreeModel implements TreeModel {
 
@@ -97,6 +96,15 @@ public class CustomTreeModel implements TreeModel {
     this.categories.add(0, RECENTLY_USED);
     this.categories.add(0, FAVORITES);
     updateVisibleCategories();
+  }
+
+  public void refreshBlocks() {
+    List<String> blockNames = plugInPort.getBlockNames();
+    if (!blockNames.equals(this.blocks)) {
+      this.blocks = blockNames;
+      this.visibleLeaves.remove(BUILDING_BLOCKS);
+      fireTreeStructureChanged(new Object[] {root, this.blocksNode});
+    }
   }
 
   public String getSearchText() {
@@ -409,35 +417,6 @@ public class CustomTreeModel implements TreeModel {
     this.recentComponents = new ArrayList<String>((List<String>) ConfigurationManager.getInstance()
         .readObject(IPlugInPort.RECENT_COMPONENTS_KEY, new ArrayList<String>()));
 
-    ConfigurationManager.getInstance().addConfigListener(IPlugInPort.BLOCKS_KEY,
-        new IConfigListener() {
-
-          @Override
-          public void valueChanged(String key, Object value) {
-            Map<String, List<IDIYComponent<?>>> newBlocks =
-                (Map<String, List<IDIYComponent<?>>>) value;
-            if (newBlocks != null) {
-              List<String> blockNames = new ArrayList<String>(newBlocks.keySet());
-              Collections.sort(blockNames);
-              if (!blockNames.equals(CustomTreeModel.this.blocks)) {
-                LOG.info("Detected block change");
-                CustomTreeModel.this.blocks = blockNames;
-                CustomTreeModel.this.visibleLeaves.remove(BUILDING_BLOCKS);
-                fireTreeStructureChanged(new Object[] {root, CustomTreeModel.this.blocksNode});
-              } else
-                LOG.info("Detected no block change");
-            } else
-              LOG.info("Detected no block change");
-          }
-        });
-    Map<String, List<IDIYComponent<?>>> newBlocks =
-        (Map<String, List<IDIYComponent<?>>>) ConfigurationManager.getInstance()
-            .readObject(IPlugInPort.BLOCKS_KEY, null);
-    if (newBlocks == null)
-      this.blocks = new ArrayList<String>();
-    else {
-      this.blocks = new ArrayList<String>(newBlocks.keySet());
-      Collections.sort(this.blocks);
-    }
+    this.blocks = plugInPort.getBlockNames();
   }
 }

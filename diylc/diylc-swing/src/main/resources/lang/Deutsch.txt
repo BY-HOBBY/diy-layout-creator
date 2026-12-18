@@ -749,3 +749,5 @@ Search (press %s to jump here)|Suchen (%s drücken, um hierher zu springen)
 Could not open the file dialog. %s|Der Dateidialog konnte nicht geöffnet werden. %s
 %s already exists. Do you want to replace it?|%s existiert bereits. Möchten Sie die Datei ersetzen?
 Aged Paper|Altes Papier
+Could not save building block: %s|Baustein konnte nicht gespeichert werden: %s
+%s building block(s) imported.|%s Baustein(e) importiert.

@@ -2,9 +2,9 @@ package org.diylc.swing.actions.edit;
 
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import javax.swing.AbstractAction;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -78,16 +78,27 @@ public class SaveAsBlockAction extends AbstractAction {
           return; // Cancel or dialog closed
       }
 
-      plugInPort.saveSelectionAsBlock(blockName);
+      try {
+        plugInPort.saveSelectionAsBlock(blockName);
+      } catch (IOException ex) {
+        ActionFactory.LOG.error("Could not save building block " + blockName, ex);
+        JOptionPane.showMessageDialog(null,
+            String.format(LangUtil.translate("Could not save building block: %s"),
+                ex.getMessage()),
+            LangUtil.translate("Error"), JOptionPane.ERROR_MESSAGE);
+      }
       return;
     }
   }
 
-  @SuppressWarnings("unchecked")
+  // block names are file names, which macOS and Windows compare without case
   private boolean blockExists(String blockName) {
-    Map<String, ?> blocks = (Map<String, ?>) ConfigurationManager.getInstance()
-        .readObject(IBlockProcessor.BLOCKS_KEY, null);
-    return blocks != null && blocks.containsKey(blockName);
+    for (String name : plugInPort.getBlockNames()) {
+      if (name.equalsIgnoreCase(blockName)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @SuppressWarnings("unchecked")

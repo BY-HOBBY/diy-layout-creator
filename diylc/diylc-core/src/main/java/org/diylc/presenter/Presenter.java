@@ -210,13 +210,15 @@ public class Presenter implements IPlugInPort {
     projectFileManager = new ProjectFileManager(messageDispatcher);
     instantiationManager = new InstantiationManager();
     variantManager = new VariantManager(configManager, projectFileManager.getXStream());
-    buildingBlockManager = new BuildingBlockManager(configManager, projectFileManager.getXStream(), instantiationManager);
+    buildingBlockManager = new BuildingBlockManager(configManager, projectFileManager,
+        instantiationManager, messageDispatcher,
+        new File(Utils.getUserDataDirectory("diylc"), "blocks"));
     alignmentManager = new AlignmentManager();
 
     if (importVariantsAndBlocks) {
       variantManager.upgradeVariants(getComponentTypes());
       variantManager.importDefaultVariants();
-      buildingBlockManager.importDefaultBlocks();
+      buildingBlockManager.initialize();
     }
 
     configManager.addConfigListener(IPlugInPort.SHOW_NODE_NAME_TOOLTIPS_KEY, new IConfigListener() {
@@ -372,6 +374,11 @@ public class Presenter implements IPlugInPort {
 
   @SuppressWarnings("unchecked")
   private void addToRecentFiles(String fileName) {
+    // blocks are reached from the component tree and the toolbox, and would only push projects
+    // off the list
+    if (buildingBlockManager.isBlockFile(fileName)) {
+      return;
+    }
     List<String> recentFiles = (List<String>) configManager.readObject(RECENT_FILES_KEY, null);
     if (recentFiles == null)
       recentFiles = new ArrayList<String>();
@@ -410,8 +417,10 @@ public class Presenter implements IPlugInPort {
     try {
       currentProject.setFileVersion(getCurrentVersion());
       projectFileManager.serializeProjectToFile(currentProject, fileName, isBackup);
-      if (!isBackup)
+      if (!isBackup) {
         addToRecentFiles(fileName);
+        buildingBlockManager.projectSaved(fileName);
+      }
     } catch (Exception ex) {
       LOG.error("Could not save file", ex);
       if (!isBackup) {
@@ -3275,7 +3284,17 @@ public class Presenter implements IPlugInPort {
   }
   
   @Override
-  public void saveSelectionAsBlock(String blockName) {
+  public List<String> getBlockNames() {
+    return buildingBlockManager.getBlockNames();
+  }
+
+  @Override
+  public String getBlockFileName(String blockName) {
+    return buildingBlockManager.getBlockFile(blockName).getAbsolutePath();
+  }
+
+  @Override
+  public void saveSelectionAsBlock(String blockName) throws IOException {
     buildingBlockManager.saveSelectionAsBlock(blockName, this.getSelectedComponents(), this.currentProject.getComponents());
   }
 
@@ -3319,6 +3338,12 @@ public class Presenter implements IPlugInPort {
   @Override
   public int importBlocks(String fileName) throws IOException {
     return buildingBlockManager.importBlocks(fileName);
+  }
+
+  @Override
+  public void exportBlocks(List<String> blockNames, String owner, String fileName)
+      throws IOException {
+    buildingBlockManager.exportBlocks(blockNames, owner, fileName);
   }
 
   @Override

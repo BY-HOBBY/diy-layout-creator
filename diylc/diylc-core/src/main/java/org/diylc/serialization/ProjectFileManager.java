@@ -166,6 +166,21 @@ public class ProjectFileManager {
     if (!isBackup) {
       LOG.info(String.format("serializeProjectToFile(%s)", fileName));
     }
+    writeProjectToFile(project, fileName);
+    if (!isBackup) {
+      this.currentFileName = fileName;
+      this.modified = false;
+      messageDispatcher.dispatchMessage(EventType.PROJECT_SAVED, getCurrentFileName());
+      fireFileStatusChanged();
+    }
+  }
+
+  /**
+   * Writes the project without touching the current file name or the modified flag, so it can
+   * save a file other than the one open in the editor, such as a building block.
+   */
+  public synchronized void writeProjectToFile(Project project, String fileName)
+      throws IOException {
     FileOutputStream fos;
     // write to a temp file to avoid loss of data in case of crash
     String tempName = fileName + ".temp";
@@ -177,17 +192,23 @@ public class ProjectFileManager {
     // switch the files at the end
     new File(fileName).delete();
     new File(tempName).renameTo(new File(fileName));
-    if (!isBackup) {
-      this.currentFileName = fileName;
-      this.modified = false;
-      messageDispatcher.dispatchMessage(EventType.PROJECT_SAVED, getCurrentFileName());
-      fireFileStatusChanged();
-    }
   }
 
   public Project deserializeProjectFromFile(String fileName, List<String> warnings) throws SAXException, IOException,
       ParserConfigurationException {
     LOG.info(String.format("loadProjectFromFile(%s)", fileName));
+    Project project = readProjectFromFile(fileName, warnings);
+    this.currentFileName = fileName;
+    this.modified = false;
+    return project;
+  }
+
+  /**
+   * Reads a project in any supported format without touching the current file name or the
+   * modified flag, so it can read a file other than the one open in the editor.
+   */
+  public Project readProjectFromFile(String fileName, List<String> warnings)
+      throws SAXException, IOException, ParserConfigurationException {
     Project project = null;
     File file = new File(fileName);
     DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
@@ -213,8 +234,6 @@ public class ProjectFileManager {
         throw new IllegalArgumentException("Unknown file format version: " + formatVersion);
     }
     Collections.sort(warnings);
-    this.currentFileName = fileName;
-    this.modified = false;
     return project;
   }
   

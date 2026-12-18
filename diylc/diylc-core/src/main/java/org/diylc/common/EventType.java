@@ -123,5 +123,10 @@ public enum EventType {
    * <code>Set&lt;String&gt;</code> of disabled category names. All categories not included are
    * enabled.
    */
-  COMPONENT_CATEGORIES_CHANGED;
+  COMPONENT_CATEGORIES_CHANGED,
+  /**
+   * Called when a building block is added to or removed from the blocks folder from within the
+   * application. The first parameter is the sorted <code>List&lt;String&gt;</code> of block names.
+   */
+  BUILDING_BLOCKS_CHANGED;
 }

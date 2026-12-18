@@ -51,7 +51,6 @@ import org.diylc.common.DrawOption;
 import org.diylc.common.IBlockProcessor;
 import org.diylc.common.IPlugInPort;
 import org.diylc.common.IBlockProcessor.InvalidBlockException;
-import org.diylc.swing.plugins.tree.TreePanel;
 import org.diylc.utils.ScaledBufferedImage;
 
 /**
@@ -256,7 +255,8 @@ public class CanvasPanel extends JComponent implements Autoscroll {
   @SuppressWarnings("unchecked")
   protected void functionKeyPressed(int i) {
     HashMap<String, String> shortcutMap =
-        (HashMap<String, String>) configManager.readObject(TreePanel.COMPONENT_SHORTCUT_KEY, null);
+        (HashMap<String, String>) configManager
+            .readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
     if (shortcutMap == null)
       return;
     String typeName = shortcutMap.get("F" + i);

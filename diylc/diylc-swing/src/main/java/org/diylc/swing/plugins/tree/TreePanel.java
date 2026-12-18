@@ -77,6 +77,7 @@ import org.diylc.common.ComponentType;
 import org.diylc.common.Favorite;
 import org.diylc.common.IBlockProcessor;
 import org.diylc.common.IPlugInPort;
+import org.diylc.common.ITask;
 import org.diylc.common.Favorite.FavoriteType;
 import org.diylc.common.IBlockProcessor.InvalidBlockException;
 import org.diylc.core.IDIYComponent;
@@ -96,8 +97,6 @@ public class TreePanel extends JPanel {
 
   private static final String CLICK_TO_INSTANTIATE =
       LangUtil.translate("Left click to instantiate this component, right click for more options");
-
-  public static final String COMPONENT_SHORTCUT_KEY = "componentShortcuts";
 
   private JLabel titleLabel;
   private CustomTreeModel treeModel;
@@ -381,7 +380,7 @@ public class TreePanel extends JPanel {
             @Override
             public void actionPerformed(ActionEvent e) {
               HashMap<String, String> map = (HashMap<String, String>) ConfigurationManager
-                  .getInstance().readObject(COMPONENT_SHORTCUT_KEY, null);
+                  .getInstance().readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
               if (map == null)
                 map = new HashMap<String, String>();
 
@@ -392,7 +391,8 @@ public class TreePanel extends JPanel {
                   it.remove();
               }
 
-              ConfigurationManager.getInstance().writeValue(COMPONENT_SHORTCUT_KEY, map);
+              ConfigurationManager.getInstance().writeValue(
+                  IPlugInPort.COMPONENT_SHORTCUT_KEY, map);
 
               TreePanel.this.invalidate();
               TreePanel.this.repaint();
@@ -410,7 +410,7 @@ public class TreePanel extends JPanel {
               @Override
               public void actionPerformed(ActionEvent e) {
                 HashMap<String, String> map = (HashMap<String, String>) ConfigurationManager
-                    .getInstance().readObject(COMPONENT_SHORTCUT_KEY, null);
+                    .getInstance().readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
                 if (map == null)
                   map = new HashMap<String, String>();
 
@@ -426,7 +426,8 @@ public class TreePanel extends JPanel {
 
                 map.put(item.getText(), identifier);
 
-                ConfigurationManager.getInstance().writeValue(COMPONENT_SHORTCUT_KEY, map);
+                ConfigurationManager.getInstance().writeValue(
+                    IPlugInPort.COMPONENT_SHORTCUT_KEY, map);
 
                 TreePanel.this.invalidate();
                 TreePanel.this.repaint();
@@ -470,6 +471,7 @@ public class TreePanel extends JPanel {
             addVariantItems(popup, componentType, true);
           } else if (getTreeModel().isLeaf(selectedNode)) {
             popup.add(new InsertBlockAsGroupAction(plugInPort, payload.toString()));
+            popup.add(new EditBlockAction(plugInPort, swingUI, payload.toString()));
             popup.add(shortcutSubmenu);
             popup.add(new DeleteBlockAction(plugInPort, swingUI, payload.toString()));
           }
@@ -701,7 +703,7 @@ public class TreePanel extends JPanel {
         String shortCutHtml = "";
 
         HashMap<String, String> shortcutMap = (HashMap<String, String>) ConfigurationManager
-            .getInstance().readObject(TreePanel.COMPONENT_SHORTCUT_KEY, null);
+            .getInstance().readObject(IPlugInPort.COMPONENT_SHORTCUT_KEY, null);
         String identifier = payload.getComponentType() == null
             ? IBlockProcessor.BLOCK_PREFIX + payload.toString()
             : payload.getComponentType().getInstanceClass().getCanonicalName();
@@ -851,6 +853,55 @@ public class TreePanel extends JPanel {
           "Are you sure you want to delete building block \"" + blockName + "\"?",
           "Delete Building Block", IView.YES_NO_OPTION, IView.QUESTION_MESSAGE) == IView.YES_OPTION)
         plugInPort.deleteBlock(blockName);
+    }
+  }
+
+  /**
+   * Opens the block's file as the current project, exactly as File &gt; Open would.
+   */
+  public static class EditBlockAction extends AbstractAction {
+
+    private static final long serialVersionUID = 1L;
+
+    private IPlugInPort plugInPort;
+    private ISwingUI swingUI;
+    private String blockName;
+
+    public EditBlockAction(IPlugInPort plugInPort, ISwingUI swingUI, String blockName) {
+      super();
+      this.plugInPort = plugInPort;
+      this.swingUI = swingUI;
+      this.blockName = blockName;
+      putValue(AbstractAction.NAME, "Edit Building Block");
+    }
+
+    @Override
+    public void actionPerformed(ActionEvent e) {
+      LOG.info(getValue(AbstractAction.NAME) + " triggered");
+      if (!plugInPort.allowFileAction()) {
+        return;
+      }
+      // the right click that opened the menu selected the block, which armed it for placement
+      plugInPort.setNewComponentTypeSlot(null, null, null, false);
+      final String fileName = plugInPort.getBlockFileName(blockName);
+      swingUI.executeBackgroundTask(new ITask<Void>() {
+
+        @Override
+        public Void doInBackground() throws Exception {
+          plugInPort.loadProjectFromFile(fileName);
+          return null;
+        }
+
+        @Override
+        public void complete(Void result) {}
+
+        @Override
+        public void failed(Exception e) {
+          swingUI.showMessage(
+              String.format(LangUtil.translate("Could not open file. %s"), e.getMessage()),
+              LangUtil.translate("Error"), ISwingUI.ERROR_MESSAGE);
+        }
+      }, true);
     }
   }
 
