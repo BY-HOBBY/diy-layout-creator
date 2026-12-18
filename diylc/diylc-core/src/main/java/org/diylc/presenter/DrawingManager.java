@@ -45,8 +45,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.log4j.Logger;
-import org.diylc.appframework.miscutils.IConfigurationManager;
-import org.diylc.appframework.simplemq.MessageDispatcher;
 
 import org.diylc.common.*;
 import org.diylc.core.*;
@@ -72,7 +70,6 @@ public class DrawingManager {
   public static int CONTROL_POINT_SIZE = 7;
   public static double EXTRA_SPACE = 0.25;
 
-  public static final String ZOOM_KEY = "zoom";
 
   private static boolean SHADE_EXTRA_SPACE = true;
 
@@ -85,7 +82,6 @@ public class DrawingManager {
   public static Color CONTROL_POINT_COLOR = Color.blue;
   public static Color SELECTED_CONTROL_POINT_COLOR = Color.green;
 
-  private Theme theme;
 
   // Maps keyed by object reference.
   // Keeps Area object of each drawn component.
@@ -101,11 +97,6 @@ public class DrawingManager {
   private Composite lockedComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f);
   private List<IDIYComponent<?>> failedComponents = new ArrayList<IDIYComponent<?>>();
 
-  private double zoomLevel = 1d;// configManager.readDouble(ZOOM_KEY,
-  // 1d);
-
-  private MessageDispatcher<EventType> messageDispatcher;
-
   private boolean debugComponentAreas;
   private boolean debugContinuityAreas;
 
@@ -115,28 +106,13 @@ public class DrawingManager {
   private long statReportFrequencyMs = 1000 * 60;
   private Counter totalStats = new Counter();
 
-  private IConfigurationManager<?> configManager;
-
   private List<Area> proximityMarkers = null;
 
   // the board whose underside mirror the component in the slot is being placed through
   private IBoard slotMirrorBoard = null;
 
-  public DrawingManager(MessageDispatcher<EventType> messageDispatcher,
-      IConfigurationManager<?> configManager) {
+  public DrawingManager() {
     super();
-    this.messageDispatcher = messageDispatcher;
-    this.configManager = configManager;
-
-    try {
-      this.theme = (Theme) configManager.readObject(IPlugInPort.THEME_KEY, Constants.DEFAULT_THEME);
-    } catch (Exception e) {
-      LOG.error("Error loading theme", e);
-      this.theme = Constants.DEFAULT_THEME;
-      // replace bad value with default
-      configManager.writeValue(IPlugInPort.THEME_KEY, Constants.DEFAULT_THEME);
-    }
-
     componentAreaMap = new LinkedHashMap<IDIYComponent<?>, ComponentArea>();
     lastDrawnStateMap = new HashMap<IDIYComponent<?>, ComponentState>();
     String debugComponentAreasStr = System.getProperty(DEBUG_COMPONENT_AREAS);
@@ -154,6 +130,7 @@ public class DrawingManager {
    * @param g2d
    * @param project
    * @param drawOptions
+   * @param settings
    * @param filter
    * @param selectionRect
    * @param selectedComponents
@@ -171,7 +148,8 @@ public class DrawingManager {
    * @return
    */
   public List<IDIYComponent<?>> drawProject(Graphics2D g2d, Project project,
-      Set<DrawOption> drawOptions, IComponentFilter filter, Rectangle selectionRect,
+      Set<DrawOption> drawOptions, RenderSettings settings, IComponentFilter filter,
+      Rectangle selectionRect,
       Collection<IDIYComponent<?>> selectedComponents, Set<IDIYComponent<?>> lockedComponents,
       Set<IDIYComponent<?>> groupedComponents, List<Point2D> controlPointSlot,
       List<IDIYComponent<?>> componentSlot, boolean dragInProgress,
@@ -185,7 +163,7 @@ public class DrawingManager {
 
     double zoom = 1d;
     if (drawOptions.contains(DrawOption.ZOOM)) {
-      zoom = zoomLevel;
+      zoom = settings.zoomLevel();
     } else {
       zoom = 1 / Constants.PIXEL_SIZE;
     }
@@ -195,13 +173,12 @@ public class DrawingManager {
 
     G2DWrapper g2dWrapper = new G2DWrapper(g2d, zoom, drawOptions);
     Theme drawingTheme =
-        drawOptions.contains(DrawOption.LIGHT_THEME) ? Constants.DEFAULT_THEME : theme;
+        drawOptions.contains(DrawOption.LIGHT_THEME) ? Constants.DEFAULT_THEME : settings.theme();
     DrawingContext context = new DrawingContext(project, drawingTheme,
         drawOptions.contains(DrawOption.OUTLINE_MODE),
-        configManager.readBoolean(IPlugInPort.HI_QUALITY_RENDER_KEY, false),
-        configManager.readBoolean(IPlugInPort.METRIC_KEY, true), g2dWrapper);
+        settings.hiQuality(), settings.metric(), g2dWrapper);
 
-    configureRenderingHints(g2d, drawOptions);
+    configureRenderingHints(g2d, drawOptions, settings.hiQuality());
 
     // group components with the boards whose underside mirror shows them
     Map<IDIYComponent<?>, Set<IBoard>> componentBoardMap = new HashMap<IDIYComponent<?>, Set<IBoard>>();
@@ -651,7 +628,8 @@ public class DrawingManager {
     }
   }
 
-  private void configureRenderingHints(Graphics2D g2d, Set<DrawOption> drawOptions) {
+  private void configureRenderingHints(Graphics2D g2d, Set<DrawOption> drawOptions,
+      boolean hiQuality) {
     if (drawOptions.contains(DrawOption.ANTIALIASING)) {
       g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
@@ -661,7 +639,7 @@ public class DrawingManager {
       g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
           RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
     }
-    if (configManager.readBoolean(IPlugInPort.HI_QUALITY_RENDER_KEY, false)) {
+    if (hiQuality) {
       g2d.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION,
           RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
       g2d.setRenderingHint(RenderingHints.KEY_COLOR_RENDERING,
@@ -729,16 +707,6 @@ public class DrawingManager {
       LOG.debug("Page stats: " + totalStats.toAvgString());
       DrawingCache.Instance.logStats();
     }
-  }
-
-  public double getZoomLevel() {
-    return zoomLevel;
-  }
-
-  public void setZoomLevel(double zoomLevel) {
-    this.zoomLevel = zoomLevel;
-    fireZoomChanged();
-    // configManager.writeValue(ZOOM_KEY, zoomLevel);
   }
 
   public void invalidateComponent(IDIYComponent<?> component) {
@@ -854,21 +822,6 @@ public class DrawingManager {
     height *= zoomLevel;
 
     return new Dimension((int) width, (int) height);
-  }
-
-  public void fireZoomChanged() {
-    messageDispatcher.dispatchMessage(EventType.ZOOM_CHANGED, zoomLevel);
-    messageDispatcher.dispatchMessage(EventType.REPAINT);
-  }
-
-  public Theme getTheme() {
-    return theme;
-  }
-
-  public void setTheme(Theme theme) {
-    this.theme = theme;
-    configManager.writeValue(IPlugInPort.THEME_KEY, theme);
-    messageDispatcher.dispatchMessage(EventType.REPAINT);
   }
 
   public void findContinuityAreaAtPoint(Project project, Point2D p) {

@@ -34,14 +34,12 @@ import java.util.EnumSet;
 import java.util.List;
 
 import org.diylc.TestConfiguration;
-import org.diylc.appframework.miscutils.InMemoryConfigurationManager;
-import org.diylc.appframework.simplemq.MessageDispatcher;
 import org.diylc.common.DrawOption;
-import org.diylc.common.EventType;
 import org.diylc.common.PCBLayer;
 import org.diylc.core.IDIYComponent;
 import org.diylc.core.Project;
 import org.diylc.presenter.DrawingManager;
+import org.diylc.presenter.RenderSettings;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -94,11 +92,11 @@ public class CopperLayerContinuityTest {
     if (joint != null) {
       project.getComponents().add(joint);
     }
-    DrawingManager drawingManager = new DrawingManager(new MessageDispatcher<EventType>(false),
-        InMemoryConfigurationManager.getInstance());
+    DrawingManager drawingManager = new DrawingManager();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, new Rectangle2D.Double(0, 0, 1000, 1000));
     g2d.dispose();

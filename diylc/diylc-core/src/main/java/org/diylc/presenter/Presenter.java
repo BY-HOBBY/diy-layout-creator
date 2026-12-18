@@ -143,6 +143,7 @@ public class Presenter implements IPlugInPort {
   // Utilities
   // private Cloner cloner;
   private DrawingManager drawingManager;
+  private ViewState viewState;
   private ProjectFileManager projectFileManager;
   private InstantiationManager instantiationManager;
   private VariantManager variantManager;
@@ -207,7 +208,8 @@ public class Presenter implements IPlugInPort {
     selectedComponents = new HashSet<IDIYComponent<?>>();
     groupAndLockIndex = new GroupAndLockIndex();
     currentProject = new Project();
-    drawingManager = new DrawingManager(messageDispatcher, configManager);
+    viewState = new ViewState(messageDispatcher, configManager);
+    drawingManager = new DrawingManager();
     projectFileManager = new ProjectFileManager(messageDispatcher);
     instantiationManager = new InstantiationManager();
     variantManager = new VariantManager(configManager, projectFileManager.getXStream());
@@ -266,16 +268,16 @@ public class Presenter implements IPlugInPort {
 
   @Override
   public double getZoomLevel() {
-    return drawingManager.getZoomLevel();
+    return viewState.getZoomLevel();
   }
 
   @Override
   public void setZoomLevel(double zoomLevel) {
-    if (drawingManager.getZoomLevel() == zoomLevel) {
+    if (viewState.getZoomLevel() == zoomLevel) {
       return;
     }
 //    LOG.info(String.format("setZoomLevel(%s)", zoomLevel));
-    drawingManager.setZoomLevel(zoomLevel);
+    viewState.setZoomLevel(zoomLevel);
   }
 
   @Override
@@ -301,7 +303,7 @@ public class Presenter implements IPlugInPort {
 
   @Override
   public Dimension getCanvasDimensions(boolean useZoom, boolean includeExtraSpace) {
-    return drawingManager.getCanvasDimensions(currentProject, useZoom ? drawingManager.getZoomLevel()
+    return drawingManager.getCanvasDimensions(currentProject, useZoom ? viewState.getZoomLevel()
         : 1 / Constants.PIXEL_SIZE, includeExtraSpace);
   }
 
@@ -549,6 +551,7 @@ public class Presenter implements IPlugInPort {
                 g2d,
                 currentProject,
                 drawOptions,
+                viewState.getRenderSettings(),
                 newFiler,
                 selectionRect,
                 selectedComponents,
@@ -1229,11 +1232,11 @@ public class Presenter implements IPlugInPort {
       maxY += extraSpace;
     }
 
-    if (drawingManager.getZoomLevel() != 1 && applyZoom) {
-      minX *= drawingManager.getZoomLevel();
-      maxX *= drawingManager.getZoomLevel();
-      minY *= drawingManager.getZoomLevel();
-      maxY *= drawingManager.getZoomLevel();
+    if (viewState.getZoomLevel() != 1 && applyZoom) {
+      minX *= viewState.getZoomLevel();
+      maxX *= viewState.getZoomLevel();
+      minY *= viewState.getZoomLevel();
+      maxY *= viewState.getZoomLevel();
     }
     return new Rectangle2D.Double(minX, minY, maxX - minX, maxY - minY);
   }
@@ -1786,7 +1789,7 @@ public class Presenter implements IPlugInPort {
     double dx = point.getX() - anchor.getX();
     double dy = point.getY() - anchor.getY();
     if (lockedAxis == null) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS_LOCK_THRESHOLD / drawingManager.getZoomLevel()) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS_LOCK_THRESHOLD / viewState.getZoomLevel()) {
         return new Point2D.Double(anchor.getX(), anchor.getY());
       }
       lockedAxis = Math.abs(dx) >= Math.abs(dy) ? AxisLock.HORIZONTAL : AxisLock.VERTICAL;
@@ -2458,12 +2461,12 @@ public class Presenter implements IPlugInPort {
 
   @Override
   public Theme getSelectedTheme() {
-    return drawingManager.getTheme();
+    return viewState.getTheme();
   }
 
   @Override
   public void setSelectedTheme(Theme theme) {
-    drawingManager.setTheme(theme);
+    viewState.setTheme(theme);
   }
 
   @SuppressWarnings("unchecked")
@@ -2921,7 +2924,7 @@ public class Presenter implements IPlugInPort {
       view.showMessage(APPLY_ERROR, ERROR, IView.ERROR_MESSAGE);
     } finally {
       notifyProjectModifiedIfNeeded(oldProject, "Edit Project", true, true);
-      drawingManager.fireZoomChanged();
+      viewState.fireZoomChanged();
     }
   }
   
@@ -2938,7 +2941,7 @@ public class Presenter implements IPlugInPort {
       view.showMessage("Could not apply " + editor.getEditAction() + ". Check the log for details.", ERROR, IView.ERROR_MESSAGE);
     } finally {
       notifyProjectModifiedIfNeeded(oldProject, editor.getEditAction(), true, true);
-      drawingManager.fireZoomChanged();
+      viewState.fireZoomChanged();
     }
   }
   
@@ -2954,7 +2957,7 @@ public class Presenter implements IPlugInPort {
       view.showMessage(APPLY_ERROR, ERROR, IView.ERROR_MESSAGE);
     } finally {
       notifyProjectModifiedIfNeeded(oldProject, "Edit Project", true, true);
-      drawingManager.fireZoomChanged();
+      viewState.fireZoomChanged();
     }
   }
 
@@ -3261,8 +3264,8 @@ public class Presenter implements IPlugInPort {
    */
   private Point2D scalePoint(Point2D point) {
     Point2D p =
-        point == null ? null : new Point2D.Double(point.getX() / drawingManager.getZoomLevel(),
-            point.getY() / drawingManager.getZoomLevel());
+        point == null ? null : new Point2D.Double(point.getX() / viewState.getZoomLevel(),
+            point.getY() / viewState.getZoomLevel());
 
     if (p != null && configManager.readBoolean(EXTRA_SPACE_KEY, true)) {
       double extraSpace = drawingManager.getExtraSpace(currentProject);

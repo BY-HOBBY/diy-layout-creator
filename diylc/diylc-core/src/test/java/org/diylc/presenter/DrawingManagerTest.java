@@ -19,10 +19,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-import org.diylc.appframework.miscutils.InMemoryConfigurationManager;
-import org.diylc.appframework.simplemq.MessageDispatcher;
 import org.diylc.common.DrawOption;
-import org.diylc.common.EventType;
 import org.diylc.common.PCBLayer;
 import org.diylc.common.Percentage;
 import org.diylc.core.BoardUndersideDisplay;
@@ -141,7 +138,7 @@ public class DrawingManagerTest {
   }
 
   private DrawingManager createDrawingManager() {
-    return new DrawingManager(new MessageDispatcher<EventType>(false), InMemoryConfigurationManager.getInstance());
+    return new DrawingManager();
   }
 
   @Test
@@ -161,7 +158,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
 
@@ -207,7 +205,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
 
@@ -241,7 +240,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
 
@@ -273,7 +273,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
 
@@ -303,7 +304,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
 
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
 
@@ -509,6 +511,7 @@ public class DrawingManagerTest {
     // CanvasPanel clips its buffer to the visible rect before drawing
     g2d.setClip(0, 0, size, size);
     drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM, DrawOption.ENABLE_CACHING),
+        RenderSettings.defaults(),
         null, null, Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null,
         null, false, movingComponents, 1.0, 1.0, new Rectangle2D.Double(0, 0, size, size));
     g2d.dispose();
@@ -757,6 +760,7 @@ public class DrawingManagerTest {
       BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
       Graphics2D g2d = img.createGraphics();
       drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE),
+          RenderSettings.defaults(),
           null, null, Collections.emptyList(), Collections.emptySet(), Collections.emptySet(),
           null, Collections.singletonList(copper), false, Collections.emptySet(), 1.0, 1.0, null);
       g2d.dispose();
@@ -779,7 +783,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
     drawingManager.drawProject(g2d, project,
-        EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE, DrawOption.LOCKED_ALPHA), null, null,
+        EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE, DrawOption.LOCKED_ALPHA),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.singleton(bottom), Collections.emptySet(), null, null,
         false, Collections.emptySet(), 1.0, 1.0, null);
     g2d.dispose();
@@ -797,7 +802,8 @@ public class DrawingManagerTest {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
     drawingManager.drawProject(g2d, project,
-        EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE, DrawOption.LOCKED_ALPHA), null, null,
+        EnumSet.of(DrawOption.ZOOM, DrawOption.FADE_FAR_SIDE, DrawOption.LOCKED_ALPHA),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.singleton(bottom), Collections.emptySet(), null, null,
         false, Collections.emptySet(), 1.0, 1.0, null);
     g2d.dispose();
@@ -919,7 +925,8 @@ public class DrawingManagerTest {
     DrawingManager drawingManager = createDrawingManager();
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, drawOptions, null, null, Collections.emptyList(),
+    drawingManager.drawProject(g2d, project, drawOptions,
+        RenderSettings.defaults(), null, null, Collections.emptyList(),
         Collections.emptySet(), Collections.emptySet(), null, null, false, Collections.emptySet(),
         1.0, 1.0, null);
     g2d.dispose();
@@ -982,10 +989,9 @@ public class DrawingManagerTest {
     Project project = new Project();
     project.getComponents().add(component);
     DrawingManager drawingManager = createDrawingManager();
-    drawingManager.setTheme(DARK_THEME);
 
     BufferedImage img = render(drawingManager, project,
-        EnumSet.of(DrawOption.ZOOM, DrawOption.LIGHT_THEME));
+        EnumSet.of(DrawOption.ZOOM, DrawOption.LIGHT_THEME), darkTheme());
 
     assertEquals(Color.white.getRGB(), img.getRGB(5, 5));
     assertSame(Constants.DEFAULT_THEME, component.capturedTheme);
@@ -994,9 +1000,9 @@ public class DrawingManagerTest {
   @Test
   public void testCanvasThemeKeptWithoutLightTheme() {
     DrawingManager drawingManager = createDrawingManager();
-    drawingManager.setTheme(DARK_THEME);
 
-    BufferedImage img = render(drawingManager, new Project(), EnumSet.of(DrawOption.ZOOM));
+    BufferedImage img =
+        render(drawingManager, new Project(), EnumSet.of(DrawOption.ZOOM), darkTheme());
 
     assertEquals(Color.black.getRGB(), img.getRGB(5, 5));
   }
@@ -1007,13 +1013,22 @@ public class DrawingManagerTest {
 
   private BufferedImage render(DrawingManager drawingManager, Project project,
       Set<DrawOption> drawOptions) {
+    return render(drawingManager, project, drawOptions, RenderSettings.defaults());
+  }
+
+  private BufferedImage render(DrawingManager drawingManager, Project project,
+      Set<DrawOption> drawOptions, RenderSettings settings) {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, drawOptions, null, null,
+    drawingManager.drawProject(g2d, project, drawOptions, settings, null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, null);
     g2d.dispose();
     return img;
+  }
+
+  private static RenderSettings darkTheme() {
+    return new RenderSettings(1d, DARK_THEME, false, true);
   }
 
   private static float farSideAlpha() {
@@ -1042,7 +1057,8 @@ public class DrawingManagerTest {
       Rectangle2D visibleRect) {
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM), null, null,
+    drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
+        RenderSettings.defaults(), null, null,
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, visibleRect);
     g2d.dispose();
