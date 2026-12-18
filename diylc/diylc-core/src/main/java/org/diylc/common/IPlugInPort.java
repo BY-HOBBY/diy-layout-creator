@@ -140,6 +140,17 @@ public interface IPlugInPort extends ISelectionProcessor, IMouseProcessor, IKeyP
   Dimension getCanvasDimensions(boolean useZoom, boolean includeExtraSpace);
 
   /**
+   * Bounds of everything in the project, in the same canvas coordinates as
+   * {@link #getSelectionBounds(boolean)}. Outlines are recorded while drawing, so this is null
+   * until the project has been drawn once, and for an empty project.
+   *
+   * @param applyZoom
+   *
+   * @return project bounds
+   */
+  Rectangle2D getProjectBounds(boolean applyZoom);
+
+  /**
    * Returns an instance of {@link Cursor} that should be used at the specified location.
    *
    * Note: point coordinates are scaled for zoom factor.

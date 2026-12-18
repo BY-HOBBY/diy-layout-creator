@@ -829,6 +829,10 @@
 					<changeType>IMPROVEMENT</changeType>
 					<description>'Import Building Blocks' accepts one or more .diy files, each becoming a block named after the file, as well as exported building block packages</description>
 				</org.diylc.appframework.update.Change>
+				<org.diylc.appframework.update.Change>
+					<changeType>IMPROVEMENT</changeType>
+					<description>Opening a project centers the view on its contents instead of on the middle of the page</description>
+				</org.diylc.appframework.update.Change>
 			</changes>
 			<url>https://github.com/bancika/diy-layout-creator/releases</url>
 		</org.diylc.appframework.update.Version>

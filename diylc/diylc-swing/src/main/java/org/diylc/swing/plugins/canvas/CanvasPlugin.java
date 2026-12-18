@@ -73,6 +73,8 @@ public class CanvasPlugin implements IPlugIn{
   private ResizeInfoTooltip resizeInfoTooltip;
   private NodeNameTooltip nodeNameTooltip;
   private boolean resizingInProgress = false;
+  // set when a project is opened, so that the first repaint scrolls to what it contains
+  private boolean centerOnProject = false;
 
   private IPlugInPort plugInPort;
   private ISwingUI swingUI;
@@ -511,6 +513,7 @@ public class CanvasPlugin implements IPlugIn{
               canvasPanel.revalidate();
               
               updateZeroLocation();
+              centerOnProject = true;
             }
           });
         }
@@ -541,6 +544,12 @@ public class CanvasPlugin implements IPlugIn{
 
           @Override
           public void run() {
+            // the project bounds come from the outlines recorded by the paint that this repaint
+            // requested, which runs before this
+            if (centerOnProject) {
+              centerOnProject = false;
+              scrollTo(plugInPort.getProjectBounds(true));
+            }
             if (panToSelection) {
               Rectangle2D selectionBounds = plugInPort.getSelectionBounds(true);
               if (selectionBounds != null) {
@@ -577,13 +586,7 @@ public class CanvasPlugin implements IPlugIn{
         });
         break;
       case SCROLL_TO:
-        Rectangle visibleRect2 = canvasPanel.getVisibleRect();
-        Rectangle2D targetRect = (Rectangle2D) params[0];
-        if (targetRect != null)
-          canvasPanel.scrollRectToVisible(
-              new Rectangle((int) (targetRect.getCenterX() - visibleRect2.width / 2),
-                  (int) (targetRect.getCenterY() - visibleRect2.height / 2), visibleRect2.width,
-                  visibleRect2.height));
+        scrollTo((Rectangle2D) params[0]);
         break;
       case NODE_NAME_HOVER_TOOLTIP:
         final String nodeText = params.length > 0 ? (String) params[0] : null;
@@ -629,6 +632,17 @@ public class CanvasPlugin implements IPlugIn{
             // canvasPanel.getHeight() / 2,
             0, false);
     canvasPanel.dispatchEvent(event);
+  }
+
+  private void scrollTo(Rectangle2D targetRect) {
+    if (targetRect == null) {
+      return;
+    }
+    Rectangle visibleRect = canvasPanel.getVisibleRect();
+    canvasPanel.scrollRectToVisible(
+        new Rectangle((int) (targetRect.getCenterX() - visibleRect.width / 2),
+            (int) (targetRect.getCenterY() - visibleRect.height / 2), visibleRect.width,
+            visibleRect.height));
   }
 
   private void updateZeroLocation() {

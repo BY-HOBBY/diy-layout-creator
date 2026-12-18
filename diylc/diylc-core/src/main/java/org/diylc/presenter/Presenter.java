@@ -1180,6 +1180,11 @@ public class Presenter implements IPlugInPort {
     return getComponentBounds(selectedComponents, applyZoom);
   }
 
+  @Override
+  public Rectangle2D getProjectBounds(boolean applyZoom) {
+    return getComponentBounds(currentProject.getComponents(), applyZoom);
+  }
+
   private Rectangle2D getComponentBounds(Collection<IDIYComponent<?>> components, boolean applyZoom) {
     if (components == null || components.isEmpty())
       return null;
