@@ -51,6 +51,7 @@ import org.diylc.netlist.NetlistBuilder;
 public class ContinuityModel {
 
   private final ComponentAreaIndex areaIndex;
+  private final Runnable recordMissingAreas;
   private ContinuityGraph graph;
   private int graphRevision;
   private List<Area> highlightedAreas;
@@ -58,7 +59,17 @@ public class ContinuityModel {
   private int proximityRevision;
 
   public ContinuityModel(ComponentAreaIndex areaIndex) {
+    this(areaIndex, () -> {
+    });
+  }
+
+  /**
+   * @param recordMissingAreas called before areas are read, to record those of components no
+   *        canvas has drawn yet
+   */
+  public ContinuityModel(ComponentAreaIndex areaIndex, Runnable recordMissingAreas) {
     this.areaIndex = areaIndex;
+    this.recordMissingAreas = recordMissingAreas;
   }
 
   public void clear() {
@@ -92,6 +103,7 @@ public class ContinuityModel {
    * @return
    */
   public List<ContinuityArea> getContinuityAreas(Project project) {
+    recordMissingAreas.run();
     // Find all individual continuity areas for all components
     List<ContinuityArea> preliminaryAreas = new ArrayList<ContinuityArea>();
     List<Boolean> checkBreakout = new ArrayList<Boolean>();
@@ -158,6 +170,7 @@ public class ContinuityModel {
   }
 
   public ContinuityGraph getContinuityGraph(Project project) {
+    recordMissingAreas.run();
     Set<Connection> connections = new HashSet<Connection>();
     int z = 0;
     for (IDIYComponent<?> c : project.getComponents()) {

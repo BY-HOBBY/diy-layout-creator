@@ -27,6 +27,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -142,7 +143,9 @@ public class Presenter implements IPlugInPort {
 
   // Utilities
   // private Cloner cloner;
+  // the canvas's own, which records areas as it paints, and one for exports, which records nothing
   private DrawingManager drawingManager;
+  private DrawingManager exportDrawingManager;
   private ViewState viewState;
   private ComponentAreaIndex areaIndex;
   private ContinuityModel continuityModel;
@@ -212,8 +215,9 @@ public class Presenter implements IPlugInPort {
     currentProject = new Project();
     viewState = new ViewState(messageDispatcher, configManager);
     areaIndex = new ComponentAreaIndex();
-    continuityModel = new ContinuityModel(areaIndex);
+    continuityModel = new ContinuityModel(areaIndex, this::recordMissingAreas);
     drawingManager = new DrawingManager(areaIndex, continuityModel);
+    exportDrawingManager = new DrawingManager(null, null);
     projectFileManager = new ProjectFileManager(messageDispatcher);
     instantiationManager = new InstantiationManager();
     variantManager = new VariantManager(configManager, projectFileManager.getXStream());
@@ -514,14 +518,6 @@ public class Presenter implements IPlugInPort {
     if (currentProject == null) {
       return;
     }
-    Set<IDIYComponent<?>> groupedComponents = new HashSet<IDIYComponent<?>>();
-    for (IDIYComponent<?> component : currentProject.getComponents()) {
-      // Only try to draw control points of ungrouped components.
-      if (findAllGroupedComponents(component).size() > 1) {
-        groupedComponents.add(component);
-      }
-    }
-
     // Concatenate the specified filter with our own filter that removes hidden layers, passing on
     // any mirroring it asks for
     IMirroringFilter newFiler = new IMirroringFilter() {
@@ -537,6 +533,26 @@ public class Presenter implements IPlugInPort {
             ? mirroringFilter.getMirror(component) : null;
       }
     };
+    // the project only, without selection, control points or the component being placed
+    exportDrawingManager.drawProject(g2d, currentProject, drawOptions,
+        viewState.getRenderSettings(), newFiler, null, EMPTY_SELECTION, getLockedComponents(),
+        Collections.<IDIYComponent<?>>emptySet(), null, null, false,
+        Collections.<IDIYComponent<?>>emptySet(), externalZoom, scaleFactor, visibleRect);
+  }
+
+  @Override
+  public void drawCanvas(Graphics2D g2d, Set<DrawOption> drawOptions, Double scaleFactor,
+      Rectangle2D visibleRect) {
+    if (currentProject == null) {
+      return;
+    }
+    Set<IDIYComponent<?>> groupedComponents = new HashSet<IDIYComponent<?>>();
+    for (IDIYComponent<?> component : currentProject.getComponents()) {
+      // Only try to draw control points of ungrouped components.
+      if (findAllGroupedComponents(component).size() > 1) {
+        groupedComponents.add(component);
+      }
+    }
 
     // Don't draw the component in the slot if both control points
     // match.
@@ -556,14 +572,14 @@ public class Presenter implements IPlugInPort {
                 currentProject,
                 drawOptions,
                 viewState.getRenderSettings(),
-                newFiler,
+                this::isComponentVisible,
                 selectionRect,
                 selectedComponents,
                 getLockedComponents(),
                 groupedComponents,
                 Arrays.asList(instantiationManager.getFirstControlPoint(),
                     instantiationManager.getPotentialControlPoint()), componentSlotToDraw, dragInProgress,
-                getMovingComponents(), externalZoom, scaleFactor,
+                getMovingComponents(), null, scaleFactor,
                 visibleRect);
     List<String> failedComponentNames = new ArrayList<String>();
     for (IDIYComponent<?> component : failedComponents) {
@@ -578,6 +594,29 @@ public class Presenter implements IPlugInPort {
       messageDispatcher.dispatchMessage(EventType.STATUS_MESSAGE_CHANGED, "");
     }
   }
+
+  // the canvas records areas as it paints; without one, as in the regression runner, on the
+  // command line or before the first paint, the project is drawn once only to record them
+  private void recordMissingAreas() {
+    if (currentProject == null) {
+      return;
+    }
+    for (IDIYComponent<?> component : currentProject.getComponents()) {
+      if (isComponentVisible(component) && !areaIndex.isRecorded(component)) {
+        Graphics2D g2d = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();
+        try {
+          drawingManager.drawProject(g2d, currentProject, EnumSet.noneOf(DrawOption.class),
+              viewState.getRenderSettings(), this::isComponentVisible, null, EMPTY_SELECTION,
+              Collections.<IDIYComponent<?>>emptySet(), Collections.<IDIYComponent<?>>emptySet(),
+              null, null, false, Collections.<IDIYComponent<?>>emptySet(), null, null, null);
+        } finally {
+          g2d.dispose();
+        }
+        return;
+      }
+    }
+  }
+
 
   /**
    * Finds all components whose areas include the specified {@link Point}. Point is <b>not</b>
@@ -3425,13 +3464,16 @@ public class Presenter implements IPlugInPort {
   
   @Override
   public Snapshot createTestSnapshot() {
+    // first, because reading continuity records the areas no canvas has drawn yet
+    Set<ContinuityArea> continuityAreas =
+        new HashSet<ContinuityArea>(continuityModel.getContinuityAreas(currentProject));
     Map<IDIYComponent<?>, ComponentArea> areas = new HashMap<IDIYComponent<?>, ComponentArea>();
     for (IDIYComponent<?> c : currentProject.getComponents()) {
       ComponentArea componentArea = areaIndex.getComponentArea(c);
       areas.put(c, componentArea);
     }
-    return new Snapshot(currentProject.clone(), new HashSet<IDIYComponent<?>>(selectedComponents), areas, 
-        new HashSet<ContinuityArea>(continuityModel.getContinuityAreas(currentProject)));
+    return new Snapshot(currentProject.clone(),
+        new HashSet<IDIYComponent<?>>(selectedComponents), areas, continuityAreas);
   }
   
   @Override

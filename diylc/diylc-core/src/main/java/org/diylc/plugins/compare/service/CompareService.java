@@ -22,7 +22,6 @@
 package org.diylc.plugins.compare.service;
 
 import org.diylc.appframework.miscutils.InMemoryConfigurationManager;
-import org.diylc.common.DrawOption;
 import org.diylc.common.DummyView;
 import org.diylc.common.IPlugInPort;
 import org.diylc.netlist.Group;
@@ -34,12 +33,8 @@ import org.diylc.plugins.compare.model.ComponentDiff;
 import org.diylc.plugins.compare.model.CompareResults;
 import org.diylc.presenter.Presenter;
 
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -56,8 +51,6 @@ public class CompareService {
     Presenter presenter = new Presenter(new DummyView(), InMemoryConfigurationManager.getInstance());
     presenter.loadProjectFromFile(file.getAbsolutePath());
 
-    renderInMemory(presenter);
-
     try {
       List<Netlist> otherNetlists = presenter.extractNetlists(false);
       List<Netlist> thisNetlists = plugInPort.extractNetlists(false);
@@ -68,15 +61,6 @@ public class CompareService {
     } catch (NetlistException e) {
       throw new RuntimeException(e);
     }
-  }
-
-  private void renderInMemory(Presenter presenter) {
-    Dimension d = presenter.getCanvasDimensions(false, false);
-    BufferedImage img = new BufferedImage(
-        Math.max(1, d.width), Math.max(1, d.height), BufferedImage.TYPE_INT_ARGB);
-    Graphics2D g2d = img.createGraphics();
-    presenter.draw(g2d, EnumSet.noneOf(DrawOption.class), null, null, null, null);
-    g2d.dispose();
   }
 
   public CompareResults compare(Netlist netlist1, Netlist netlist2) {

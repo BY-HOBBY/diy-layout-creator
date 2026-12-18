@@ -76,6 +76,7 @@ public class DrawingManager {
   public static Color SELECTED_CONTROL_POINT_COLOR = Color.green;
 
 
+  // null for a manager that draws exports, which record nothing and show no canvas overlays
   private final ComponentAreaIndex areaIndex;
   private final ContinuityModel continuityModel;
 
@@ -248,7 +249,7 @@ public class DrawingManager {
       ComponentState state = componentStateMap.get(component);
       // Do not track the area if component is not invalidated and was
       // drawn in the same state.
-      boolean trackArea = areaIndex.needsRecording(component, state);
+      boolean trackArea = areaIndex != null && areaIndex.needsRecording(component, state);
       // areas are only recorded while drawing, so a component is drawn regardless of visibility
       // until they are
       boolean offScreen = !trackArea && isOffScreen(component, visibleRect);
@@ -321,8 +322,8 @@ public class DrawingManager {
         if (visibleClip != null) {
           g2d.setClip(visibleClip);
         }
-        if (trackArea && area != null && area.hasOutline()) {
-          areaIndex.record(component, state, area);
+        if (trackArea) {
+          areaIndex.record(component, state, area != null && area.hasOutline() ? area : null);
         }
 
         try {
@@ -459,7 +460,7 @@ public class DrawingManager {
     }
 
     // Draw component area for test
-    if (debugComponentAreas) {
+    if (debugComponentAreas && areaIndex != null) {
       g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke(1));
       g2d.setColor(Color.red);
       for (ComponentArea area : areaIndex.getAreas()) {
@@ -468,7 +469,7 @@ public class DrawingManager {
     }
 
     // Draw continuity area for test
-    if (debugContinuityAreas) {
+    if (debugContinuityAreas && areaIndex != null) {
       g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke(1));
       g2d.setColor(Color.green);
       for (ComponentArea area : areaIndex.getAreas()) {
@@ -482,7 +483,8 @@ public class DrawingManager {
       }
     }
 
-    List<Area> proximityMarkers = continuityModel.getProximityMarkers();
+    List<Area> proximityMarkers =
+        continuityModel == null ? null : continuityModel.getProximityMarkers();
     if (proximityMarkers != null) {
       g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke(2));
       g2d.setColor(Color.red);
@@ -490,7 +492,8 @@ public class DrawingManager {
         g2d.draw(s);
     }
 
-    List<Area> highlightedAreas = continuityModel.getHighlightedAreas();
+    List<Area> highlightedAreas =
+        continuityModel == null ? null : continuityModel.getHighlightedAreas();
     if (highlightedAreas != null) {
       Composite oldComposite = g2d.getComposite();
       g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f));
@@ -584,7 +587,7 @@ public class DrawingManager {
   }
 
   private boolean isOffScreen(IDIYComponent<?> component, Rectangle2D visibleRect) {
-    if (visibleRect == null) {
+    if (visibleRect == null || areaIndex == null) {
       return false;
     }
     ComponentArea area = areaIndex.getComponentArea(component);

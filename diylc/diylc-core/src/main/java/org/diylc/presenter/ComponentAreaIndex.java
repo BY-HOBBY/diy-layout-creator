@@ -60,10 +60,25 @@ public class ComponentAreaIndex {
     return lastDrawnStates.get(component) != state;
   }
 
+  /**
+   * @param area the area the component drew, or null when it drew nothing that can be clicked;
+   *        the component still counts as recorded, so that it is not drawn again for nothing
+   */
   public void record(IDIYComponent<?> component, ComponentState state, ComponentArea area) {
-    areas.put(component, area);
+    if (area == null) {
+      areas.remove(component);
+    } else {
+      areas.put(component, area);
+    }
     lastDrawnStates.put(component, state);
     revision++;
+  }
+
+  /**
+   * @return whether the component has been recorded in any state since it last changed
+   */
+  public boolean isRecorded(IDIYComponent<?> component) {
+    return lastDrawnStates.containsKey(component);
   }
 
   public ComponentArea getComponentArea(IDIYComponent<?> component) {

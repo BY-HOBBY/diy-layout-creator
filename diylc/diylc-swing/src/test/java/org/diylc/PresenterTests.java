@@ -323,7 +323,7 @@ public class PresenterTests extends TestBase {
     // the hit test reads the areas recorded while drawing
     BufferedImage img = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    presenter.draw(g2d, EnumSet.of(DrawOption.ZOOM), null, null, null, null);
+    presenter.drawCanvas(g2d, EnumSet.of(DrawOption.ZOOM), null, null);
     g2d.dispose();
     Point2D middle = new Point2D.Double((start0.getX() + start1.getX()) / 2, start0.getY());
     Point inMirror = toScreen(UndersideMirror.createTransform(board).transform(middle, null));
@@ -427,7 +427,7 @@ public class PresenterTests extends TestBase {
   private void drawProject() {
     BufferedImage img = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    presenter.draw(g2d, EnumSet.of(DrawOption.ZOOM), null, null, null, null);
+    presenter.drawCanvas(g2d, EnumSet.of(DrawOption.ZOOM), null, null);
     g2d.dispose();
   }
 
@@ -460,7 +460,7 @@ public class PresenterTests extends TestBase {
         new Point2D.Double(resistor.getControlPoint(0).getX(), resistor.getControlPoint(0).getY());
     BufferedImage img = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
-    presenter.draw(g2d, EnumSet.of(DrawOption.ZOOM), null, null, null, null);
+    presenter.drawCanvas(g2d, EnumSet.of(DrawOption.ZOOM), null, null);
     g2d.dispose();
     Point2D middle = new Point2D.Double(
         (resistor.getControlPoint(0).getX() + resistor.getControlPoint(1).getX()) / 2,

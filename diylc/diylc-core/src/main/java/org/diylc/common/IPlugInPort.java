@@ -248,8 +248,11 @@ public interface IPlugInPort extends ISelectionProcessor, IMouseProcessor, IKeyP
   void resetCategoryVisibility();
 
   /**
-   * Draws project on the provided {@link Graphics2D}. If the provided filter is not null, it will
-   * be used to filter the components that are shown.
+   * Draws the project for an export, a print or a preview on the provided {@link Graphics2D}. If
+   * the provided filter is not null, it will be used to filter the components that are shown. It
+   * draws the project only, without selection or the component being placed, and leaves the
+   * canvas's own state alone; the canvas uses
+   * {@link #drawCanvas(Graphics2D, Set, Double, Rectangle2D)}.
    *
    * @param g2d
    * @param drawOptions specific drawing options
@@ -259,6 +262,19 @@ public interface IPlugInPort extends ISelectionProcessor, IMouseProcessor, IKeyP
    * @param visibleRect
    */
   void draw(Graphics2D g2d, Set<DrawOption> drawOptions, IComponentFilter filter, Double externalZoom, Double scaleFactor, Rectangle2D visibleRect);
+
+  /**
+   * Paints the canvas: the project with its selection, control points and the component being
+   * placed. While painting it records where each component is, which clicking, selection and the
+   * continuity checks rely on.
+   *
+   * @param g2d
+   * @param drawOptions specific drawing options
+   * @param scaleFactor
+   * @param visibleRect
+   */
+  void drawCanvas(Graphics2D g2d, Set<DrawOption> drawOptions, Double scaleFactor,
+      Rectangle2D visibleRect);
 
   Double[] getAvailableZoomLevels();
 

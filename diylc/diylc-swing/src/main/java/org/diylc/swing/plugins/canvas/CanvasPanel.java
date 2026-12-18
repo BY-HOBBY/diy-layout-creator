@@ -322,7 +322,7 @@ public class CanvasPanel extends JComponent implements Autoscroll {
 
     Set<DrawOption> drawOptions = getDrawOptions();
 
-    plugInPort.draw(bufferG2d, drawOptions, null, null, scaleFactor, visibleRect);
+    plugInPort.drawCanvas(bufferG2d, drawOptions, scaleFactor, visibleRect);
     
     g2d.scale(1 / scaleFactor, 1 / scaleFactor);
 

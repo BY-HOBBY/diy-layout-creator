@@ -55,6 +55,16 @@ public class ComponentAreaIndexTest {
   }
 
   @Test
+  public void componentThatDrewNothingCountsAsRecorded() {
+    areaIndex.record(component, ComponentState.NORMAL, new ComponentArea());
+    areaIndex.record(component, ComponentState.SELECTED, null);
+
+    assertTrue(areaIndex.isRecorded(component));
+    assertNull(areaIndex.getComponentArea(component));
+    assertFalse(areaIndex.needsRecording(component, ComponentState.SELECTED));
+  }
+
+  @Test
   public void recordingKeepsTheRemovalRevision() {
     int revision = areaIndex.getRevision();
     int removalRevision = areaIndex.getRemovalRevision();
