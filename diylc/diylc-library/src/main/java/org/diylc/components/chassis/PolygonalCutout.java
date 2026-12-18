@@ -21,10 +21,14 @@ import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Composite;
 import java.awt.Graphics2D;
+import java.awt.Polygon;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.util.Arrays;
 
+import org.diylc.common.Display;
 import org.diylc.common.ObjectCache;
+import org.diylc.components.HolePainter;
 import org.diylc.components.shapes.AbstractShape;
 import org.diylc.components.transform.SimpleComponentTransformer;
 import org.diylc.core.ComponentState;
@@ -45,6 +49,7 @@ public class PolygonalCutout extends AbstractShape {
   private static final long serialVersionUID = 1L;
 
   protected PointCount pointCount = PointCount._4;
+  private Display display = Display.VALUE;
 
   public PolygonalCutout() {
     super();
@@ -67,18 +72,28 @@ public class PolygonalCutout extends AbstractShape {
       yPoints[i] = (int)controlPoints[i].getY();
     }
 
-    Composite oldComposite = applyAlpha(g2d, componentState);
-    g2d.fillPolygon(xPoints, yPoints, controlPoints.length);
-    g2d.setComposite(oldComposite);
+    if (!context.isOutlineMode()) {
+      Composite oldComposite = applyAlpha(g2d, componentState);
+      g2d.fillPolygon(xPoints, yPoints, controlPoints.length);
+      g2d.setComposite(oldComposite);
+    }
 
     // Do not track any changes that follow because the whole board has been
     // tracked so far.
     context.getObserver().stopTracking();
-    Color lineColor =
-        componentState == ComponentState.SELECTED || componentState == ComponentState.DRAGGING ? SELECTION_COLOR
-            : borderColor;
+    Color lineColor;
+    if (componentState == ComponentState.SELECTED || componentState == ComponentState.DRAGGING) {
+      lineColor = SELECTION_COLOR;
+    } else {
+      lineColor = context.isOutlineMode() ? context.getTheme().getOutlineColor() : borderColor;
+    }
     g2d.setColor(lineColor);
     g2d.drawPolygon(xPoints, yPoints, controlPoints.length);
+    // a polygon has no single size, so only its name can be shown
+    Rectangle2D bounds = new Polygon(xPoints, yPoints, controlPoints.length).getBounds2D();
+    HolePainter.drawCutoutLabel(g2d, HolePainter.getLabel(getDisplay(), getName(), ""),
+        new Point2D.Double(bounds.getCenterX(), bounds.getCenterY()), LABEL_COLOR, componentState,
+        context);
   }
 
   @EditableProperty(name = "Edges")
@@ -101,6 +116,23 @@ public class PolygonalCutout extends AbstractShape {
       }
     }
     this.pointCount = pointCount;
+  }
+
+  @EditableProperty
+  public Display getDisplay() {
+    if (display == null) {
+      display = Display.NONE;
+    }
+    return display;
+  }
+
+  public void setDisplay(Display display) {
+    this.display = display;
+  }
+
+  @Override
+  public String getValueForDisplay() {
+    return "";
   }
 
   @Override

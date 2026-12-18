@@ -20,8 +20,11 @@ package org.diylc.components.chassis;
 import java.awt.AlphaComposite;
 import java.awt.Composite;
 import java.awt.Graphics2D;
+import java.awt.geom.Point2D;
 
+import org.diylc.common.Display;
 import org.diylc.common.ObjectCache;
+import org.diylc.components.HolePainter;
 import org.diylc.components.shapes.AbstractShape;
 import org.diylc.components.transform.SimpleComponentTransformer;
 import org.diylc.core.ComponentState;
@@ -44,6 +47,7 @@ public class RectangularCutout extends AbstractShape {
   private static final long serialVersionUID = 1L;
 
   protected Size edgeRadius = new Size(0d, SizeUnit.mm);
+  private Display display = Display.VALUE;
 
   public RectangularCutout() {
     this.borderColor = LIGHT_METAL_COLOR.darker();
@@ -53,7 +57,7 @@ public class RectangularCutout extends AbstractShape {
   public void draw(Graphics2D g2d, ComponentState componentState, DrawingContext context) {
     g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke((int) borderThickness.convertToPixels()));
     int radius = (int) edgeRadius.convertToPixels();
-    if (componentState != ComponentState.DRAGGING) {
+    if (componentState != ComponentState.DRAGGING && !context.isOutlineMode()) {
       Composite oldComposite = applyAlpha(g2d, componentState);
       g2d.setColor(color);
       g2d.fillRoundRect((int) Math.round(firstPoint.getX()), (int) Math.round(firstPoint.getY()), (int)(secondPoint.getX() - firstPoint.getX()), (int)(secondPoint.getY() - firstPoint.getY()), radius,
@@ -63,10 +67,18 @@ public class RectangularCutout extends AbstractShape {
     // Do not track any changes that follow because the whole rect has been
     // tracked so far.
     context.getObserver().stopTracking();
-    g2d.setColor(componentState == ComponentState.SELECTED || componentState == ComponentState.DRAGGING ? SELECTION_COLOR
-        : borderColor);
+    if (componentState == ComponentState.SELECTED || componentState == ComponentState.DRAGGING) {
+      g2d.setColor(SELECTION_COLOR);
+    } else {
+      g2d.setColor(context.isOutlineMode() ? context.getTheme().getOutlineColor() : borderColor);
+    }
     g2d.drawRoundRect((int) Math.round(firstPoint.getX()), (int) Math.round(firstPoint.getY()), (int)(secondPoint.getX() - firstPoint.getX()), (int)(secondPoint.getY() - firstPoint.getY()), radius,
         radius);
+    HolePainter.drawCutoutLabel(g2d,
+        HolePainter.getLabel(getDisplay(), getName(), getSize(context.isMetric())),
+        new Point2D.Double((firstPoint.getX() + secondPoint.getX()) / 2,
+            (firstPoint.getY() + secondPoint.getY()) / 2),
+        LABEL_COLOR, componentState, context);
   }
 
   @EditableProperty(name = "Radius")
@@ -76,6 +88,28 @@ public class RectangularCutout extends AbstractShape {
 
   public void setEdgeRadius(Size edgeRadius) {
     this.edgeRadius = edgeRadius;
+  }
+
+  @EditableProperty
+  public Display getDisplay() {
+    if (display == null) {
+      display = Display.NONE;
+    }
+    return display;
+  }
+
+  public void setDisplay(Display display) {
+    this.display = display;
+  }
+
+  @Override
+  public String getValueForDisplay() {
+    return getSize(true);
+  }
+
+  private String getSize(boolean metric) {
+    return HolePainter.formatSize(secondPoint.getX() - firstPoint.getX(),
+        secondPoint.getY() - firstPoint.getY(), metric);
   }
 
   @Override

@@ -818,6 +818,14 @@
 			<name></name>
 			<changes>
 				<org.diylc.appframework.update.Change>
+					<changeType>NEW_FEATURE</changeType>
+					<description>File &gt; Drill Plan exports or prints a 1:1 drilling template of the enclosures, with their cutouts and holes, as black lines on white and laid out as on the canvas; an enclosure drawn from the wiring side is mirrored in place to fit its outside face, set by the new 'View' property of 'Enclosure'</description>
+				</org.diylc.appframework.update.Change>
+				<org.diylc.appframework.update.Change>
+					<changeType>NEW_FEATURE</changeType>
+					<description>Added 'Chassis Hole', a round hole in an enclosure or chassis panel, which the drill plan includes</description>
+				</org.diylc.appframework.update.Change>
+				<org.diylc.appframework.update.Change>
 					<changeType>IMPROVEMENT</changeType>
 					<description>Building blocks are kept as .diy files in the 'blocks' folder of the DIYLC user folder, where they can be opened, edited, copied and shared like any other project; blocks saved by earlier versions are moved there on the first start</description>
 				</org.diylc.appframework.update.Change>
@@ -832,6 +840,14 @@
 				<org.diylc.appframework.update.Change>
 					<changeType>IMPROVEMENT</changeType>
 					<description>Opening a project centers the view on its contents instead of on the middle of the page</description>
+				</org.diylc.appframework.update.Change>
+				<org.diylc.appframework.update.Change>
+					<changeType>IMPROVEMENT</changeType>
+					<description>Drill holes and the elliptical and rectangular cutouts can show their size, such as the diameter of a hole, through their 'Display' property</description>
+				</org.diylc.appframework.update.Change>
+				<org.diylc.appframework.update.Change>
+					<changeType>IMPROVEMENT</changeType>
+					<description>'Drill Hole' is now 'PCB Drill Hole' in the Boards category and is meant for PCBs; holes drawn on an enclosure with it can be replaced with 'Chassis Hole' to appear on the drill plan</description>
 				</org.diylc.appframework.update.Change>
 			</changes>
 			<url>https://github.com/bancika/diy-layout-creator/releases</url>

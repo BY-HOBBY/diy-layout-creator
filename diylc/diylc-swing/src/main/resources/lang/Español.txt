@@ -747,3 +747,6 @@ Could not open the file dialog. %s|No se pudo abrir el diálogo de archivos. %s
 Aged Paper|Papel envejecido
 Could not save building block: %s|No se pudo guardar el bloque: %s
 %s building block(s) imported.|%s bloque(s) importado(s).
+Drill Plan|Plan de taladrado
+From Inside|Desde dentro
+From Outside|Desde fuera

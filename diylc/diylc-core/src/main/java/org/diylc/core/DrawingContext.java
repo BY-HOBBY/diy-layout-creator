@@ -34,14 +34,21 @@ public final class DrawingContext {
   private final Theme theme;
   private final boolean outlineMode;
   private final boolean hiQuality;
+  private final boolean metric;
   private final IDrawingObserver observer;
 
   public DrawingContext(Project project, Theme theme, boolean outlineMode, boolean hiQuality,
       IDrawingObserver observer) {
+    this(project, theme, outlineMode, hiQuality, true, observer);
+  }
+
+  public DrawingContext(Project project, Theme theme, boolean outlineMode, boolean hiQuality,
+      boolean metric, IDrawingObserver observer) {
     this.project = project;
     this.theme = theme;
     this.outlineMode = outlineMode;
     this.hiQuality = hiQuality;
+    this.metric = metric;
     this.observer = observer;
   }
 
@@ -70,6 +77,14 @@ public final class DrawingContext {
   }
 
   /**
+   * Whether sizes a component works out for itself, such as the size of a cutout drawn by dragging
+   * its corners, are shown in metric or imperial units.
+   */
+  public boolean isMetric() {
+    return metric;
+  }
+
+  /**
    * The observer that tracks continuity areas and board sides, which components must notify while
    * drawing conductive or side-specific shapes.
    */
@@ -82,6 +97,6 @@ public final class DrawingContext {
    * output that tracks the drawing on its own.
    */
   public DrawingContext withObserver(IDrawingObserver observer) {
-    return new DrawingContext(project, theme, outlineMode, hiQuality, observer);
+    return new DrawingContext(project, theme, outlineMode, hiQuality, metric, observer);
   }
 }

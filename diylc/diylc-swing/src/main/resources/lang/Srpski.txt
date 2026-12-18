@@ -743,3 +743,6 @@ Could not open the file dialog. %s|Neuspelo otvaranje dijaloga za izbor datoteke
 Aged Paper|Stari papir
 Could not save building block: %s|Neuspelo čuvanje bloka za gradnju: %s
 %s building block(s) imported.|Broj uvezenih blokova za gradnju: %s
+Drill Plan|Plan bušenja
+From Inside|Iznutra
+From Outside|Spolja

@@ -751,3 +751,6 @@ Could not open the file dialog. %s|Der Dateidialog konnte nicht geöffnet werden
 Aged Paper|Altes Papier
 Could not save building block: %s|Baustein konnte nicht gespeichert werden: %s
 %s building block(s) imported.|%s Baustein(e) importiert.
+Drill Plan|Bohrplan
+From Inside|Von innen
+From Outside|Von außen

@@ -745,3 +745,6 @@ Could not open the file dialog. %s|फ़ाइल संवाद नहीं 
 Aged Paper|पुराना कागज़
 Could not save building block: %s|बिल्डिंग ब्लॉक सहेजा नहीं जा सका: %s
 %s building block(s) imported.|%s बिल्डिंग ब्लॉक आयात किए गए।
+Drill Plan|ड्रिल योजना
+From Inside|अंदर से
+From Outside|बाहर से

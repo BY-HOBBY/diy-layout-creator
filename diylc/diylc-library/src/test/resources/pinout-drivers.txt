@@ -10,6 +10,7 @@ boards.TagStrip = Terminals
 boards.TerminalStrip = Center Terminal, Terminals
 boards.TriPadBoard = none
 boards.VeroBoard = none
+chassis.ChassisHole = fixed
 chassis.ChassisPanel = none
 chassis.DialScale = fixed
 chassis.EllipticalCutout = none

@@ -752,3 +752,6 @@ Could not open the file dialog. %s|Kon het bestandsdialoogvenster niet openen. %
 Aged Paper|Oud papier
 Could not save building block: %s|Kon bouwsteen niet opslaan: %s
 %s building block(s) imported.|%s bouwsteen/bouwstenen geïmporteerd.
+Drill Plan|Boorplan
+From Inside|Van binnen
+From Outside|Van buiten

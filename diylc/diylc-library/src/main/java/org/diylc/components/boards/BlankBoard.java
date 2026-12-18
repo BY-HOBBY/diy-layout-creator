@@ -41,7 +41,8 @@ import org.diylc.core.annotations.EditableProperty;
 @AiNote(value = "Use this board as a base of PCB, eyelet and turret boards unless asked otherwise",
     scope = Scope.SELECTION)
 @AiNote(value = "When the board needs mounting holes, because the request asks for them or the "
-    + "board goes into an enclosure, also select Drill Hole and use one Drill Hole per hole",
+    + "board goes into an enclosure, also select PCB Drill Hole and use one PCB Drill Hole per "
+    + "hole",
     scope = Scope.SELECTION)
 @AiNote("It has no copper and connects nothing. Gerber export makes each Blank Board its own PCB, "
     + "holding the parts whose first control point lies on it; parts on no Blank Board are left "

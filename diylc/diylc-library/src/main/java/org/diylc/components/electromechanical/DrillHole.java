@@ -17,15 +17,17 @@
  */
 package org.diylc.components.electromechanical;
 
-import java.awt.*;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 
 import com.bancika.gerberwriter.GerberFunctions;
 
+import org.diylc.common.Display;
 import org.diylc.components.AbstractTransparentComponent;
+import org.diylc.components.HolePainter;
 import org.diylc.components.transform.SimpleComponentTransformer;
 import org.diylc.core.ComponentState;
 import org.diylc.core.DrawingContext;
@@ -44,19 +46,18 @@ import org.diylc.core.gerber.IGerberDrawingObserver;
 import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
 
-@AiNote(value = "Use for round holes: the mounting holes of a Blank Board, and the holes for jacks, "
-    + "pots, switches and LEDs in an Enclosure; for other openings in an Enclosure use the "
-    + "Rectangular, Elliptical or Polygonal Cutout", scope = Scope.SELECTION)
+@AiNote(value = "Use for the mounting holes of a PCB such as a Blank Board; for the holes in an "
+    + "Enclosure use Chassis Hole", scope = Scope.SELECTION)
 @AiNote("The single control point is the centre of the hole and 'Diameter' is the drilled size, "
     + "e.g. 3.2mm for an M3 mounting screw. Place mounting holes inside the board, typically one "
     + "near each corner and clear of the components and traces")
 @AiNote("A hole is not conductive and has no terminals, so nothing connects to it; on a PCB it is "
     + "exported as a non-plated drill")
-@ComponentDescriptor(name = "Drill Hole", category = "Hardware", author = "Branislav Stojkovic",
-    description = "Drill hole marker for PCB, chassis or faceplate", instanceNamePrefix = "Hole",
-    zOrder = IDIYComponent.BOARD + 0.1, bomPolicy = BomPolicy.NEVER_SHOW,
-    keywordPolicy = KeywordPolicy.SHOW_TAG, keywordTag = "PCB",
-    transformer = SimpleComponentTransformer.class, enableCache = true)
+@ComponentDescriptor(name = "PCB Drill Hole", category = "Boards", author = "Branislav Stojkovic",
+    description = "Drill hole marker for a PCB, exported to the Gerber drill file",
+    instanceNamePrefix = "Hole", zOrder = IDIYComponent.BOARD + 0.1,
+    bomPolicy = BomPolicy.NEVER_SHOW, keywordPolicy = KeywordPolicy.SHOW_TAG, keywordTag = "PCB",
+    transformer = SimpleComponentTransformer.class)
 public class DrillHole extends AbstractTransparentComponent<Void>
     implements IGerberComponentCustom {
 
@@ -64,68 +65,41 @@ public class DrillHole extends AbstractTransparentComponent<Void>
 
   public static Size DIAMETER = new Size(3.0d, SizeUnit.mm);
   public static Color COLOR = Color.black;
-  public static Size STROKE_WIDTH = new Size(1.0d, SizeUnit.px);
-  public static Size CROSSHAIR_WIDTH = new Size(1.0d, SizeUnit.px);
 
   private Size diameter = DIAMETER;
   private Color color = COLOR;
   private Point2D.Double point = new Point2D.Double(0, 0);
+  private Display display = Display.VALUE;
 
   @Override
   public void draw(Graphics2D g2d, ComponentState componentState, DrawingContext context,
       IGerberDrawingObserver gerberDrawingObserver) {
-
     if (checkPointsClipped(g2d.getClip())) {
       return;
     }
     double holeDiameter = getDiameter().convertToPixels();
-    double borderWidth = STROKE_WIDTH.convertToPixels(); // Use constant stroke width
-    
-    // Export to Gerber drill layer
-    if (gerberDrawingObserver != null) {
-      GerberLayer drillLayer = GerberLayer.DrillNonPlated;
-      gerberDrawingObserver.startGerberOutput(drillLayer, GerberFunctions.COMPONENT_DRILL, false);
-    }
-    
-    Composite oldComposite = applyAlpha(g2d, componentState);
 
-    // Draw white circle (hole)
-    g2d.setColor(Color.white);
-    g2d.fill(new Ellipse2D.Double(point.getX() - holeDiameter / 2, point.getY() - holeDiameter / 2,
-        holeDiameter, holeDiameter));
-    
-    // Draw colored border
-    g2d.setColor(
-        componentState == ComponentState.SELECTED || componentState == ComponentState.DRAGGING
-            ? SELECTION_COLOR
-            : color);
-    g2d.setStroke(new BasicStroke((float) borderWidth));
-    g2d.draw(new Ellipse2D.Double(point.getX() - holeDiameter / 2, point.getY() - holeDiameter / 2,
-        holeDiameter, holeDiameter));
-    
-    // Draw crosshairs
-    double crosshairLength = holeDiameter * 0.4; // 40% of diameter for crosshair length (increased from 30%)
-    double crosshairWidth = CROSSHAIR_WIDTH.convertToPixels(); // Use constant crosshair width
-    
-    g2d.setStroke(new BasicStroke((float) crosshairWidth));
-    
-    // Horizontal line
-    g2d.draw(new Line2D.Double(
-        point.getX() - crosshairLength / 2, point.getY(),
-        point.getX() + crosshairLength / 2, point.getY()));
-    
-    // Vertical line
-    g2d.draw(new Line2D.Double(
-        point.getX(), point.getY() - crosshairLength / 2,
-        point.getX(), point.getY() + crosshairLength / 2));
-    
+    if (gerberDrawingObserver != null) {
+      gerberDrawingObserver.startGerberOutput(GerberLayer.DrillNonPlated,
+          GerberFunctions.COMPONENT_DRILL, false);
+    }
+
+    Composite oldComposite = applyAlpha(g2d, componentState);
+    HolePainter.drawHole(g2d, point, holeDiameter, color, componentState, context);
     context.getObserver().stopTracking();
 
     if (gerberDrawingObserver != null) {
       gerberDrawingObserver.stopGerberOutput();
     }
-    
+
     g2d.setComposite(oldComposite);
+
+    // the drill file takes shapes only
+    if (gerberDrawingObserver == null) {
+      HolePainter.drawHoleLabel(g2d,
+          HolePainter.getLabel(getDisplay(), getName(), getValueForDisplay()), point,
+          holeDiameter, color, componentState, context);
+    }
   }
 
   @Override
@@ -135,32 +109,7 @@ public class DrillHole extends AbstractTransparentComponent<Void>
 
   @Override
   public void drawIcon(Graphics2D g2d, int width, int height) {
-    int diameter = getClosestOdd(width * 3 / 4); // Increased from width/2 to 3/4 of width
-    int borderWidth = Math.max(1, (int) STROKE_WIDTH.convertToPixels()); // Use constant stroke width
-    int crosshairLength = diameter * 2 / 5; // 40% of diameter (increased from 1/3)
-    int crosshairWidth = Math.max(1, (int) CROSSHAIR_WIDTH.convertToPixels()); // Use constant crosshair width
-    
-    // Draw white circle
-    g2d.setColor(Color.white);
-    g2d.fillOval((width - diameter) / 2, (height - diameter) / 2, diameter, diameter);
-    
-    // Draw colored border
-    g2d.setColor(COLOR);
-    g2d.setStroke(new BasicStroke(borderWidth));
-    g2d.drawOval((width - diameter) / 2, (height - diameter) / 2, diameter, diameter);
-    
-    // Draw crosshairs
-    g2d.setStroke(new BasicStroke(crosshairWidth));
-    
-    // Horizontal line
-    g2d.drawLine(
-        (width - crosshairLength) / 2, height / 2,
-        (width + crosshairLength) / 2, height / 2);
-    
-    // Vertical line
-    g2d.drawLine(
-        width / 2, (height - crosshairLength) / 2,
-        width / 2, (height + crosshairLength) / 2);
+    HolePainter.drawHoleIcon(g2d, width, height, COLOR);
   }
 
   @EditableProperty(validatorClass = PositiveNonZeroMeasureValidator.class)
@@ -179,6 +128,23 @@ public class DrillHole extends AbstractTransparentComponent<Void>
 
   public void setColor(Color color) {
     this.color = color;
+  }
+
+  @EditableProperty
+  public Display getDisplay() {
+    if (display == null) {
+      display = Display.NONE;
+    }
+    return display;
+  }
+
+  public void setDisplay(Display display) {
+    this.display = display;
+  }
+
+  @Override
+  public String getValueForDisplay() {
+    return HolePainter.formatDiameter(getDiameter());
   }
 
   @Override

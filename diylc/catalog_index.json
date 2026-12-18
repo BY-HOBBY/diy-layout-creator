@@ -1,10 +1,10 @@
 {
-  "version" : "6.13.0",
+  "version" : "6.14.0",
   "categories" : {
     "Boards" : [ {
       "name" : "Blank Board",
       "className" : "boards.BlankBoard",
-      "notes" : [ "Use this board as a base of PCB, eyelet and turret boards unless asked otherwise", "When the board needs mounting holes, because the request asks for them or the board goes into an enclosure, also select Drill Hole and use one Drill Hole per hole" ]
+      "notes" : [ "Use this board as a base of PCB, eyelet and turret boards unless asked otherwise", "When the board needs mounting holes, because the request asks for them or the board goes into an enclosure, also select PCB Drill Hole and use one PCB Drill Hole per hole" ]
     }, {
       "name" : "Breadboard",
       "className" : "boards.Breadboard"
@@ -22,6 +22,10 @@
     }, {
       "name" : "P-0+o (Proto) Board",
       "className" : "boards.ProtoBoard"
+    }, {
+      "name" : "PCB Drill Hole",
+      "className" : "electromechanical.DrillHole",
+      "notes" : [ "Use for the mounting holes of a PCB such as a Blank Board; for the holes in an Enclosure use Chassis Hole" ]
     }, {
       "name" : "Perf Board w/ Pads",
       "className" : "boards.PerfBoard"
@@ -287,20 +291,19 @@
       "className" : "guitar.StingrayBassPickup"
     } ],
     "Hardware" : [ {
+      "name" : "Chassis Hole",
+      "className" : "chassis.ChassisHole"
+    }, {
       "name" : "Dial Scale",
       "className" : "chassis.DialScale"
     }, {
-      "name" : "Drill Hole",
-      "className" : "electromechanical.DrillHole",
-      "notes" : [ "Use for round holes: the mounting holes of a Blank Board, and the holes for jacks, pots, switches and LEDs in an Enclosure; for other openings in an Enclosure use the Rectangular, Elliptical or Polygonal Cutout" ]
-    }, {
       "name" : "Elliptical Cutout",
       "className" : "chassis.EllipticalCutout",
-      "notes" : [ "For a round hole use Drill Hole, which is placed by its centre and 'Diameter'" ]
+      "notes" : [ "For a round hole use Chassis Hole, which is placed by its centre and 'Diameter'" ]
     }, {
       "name" : "Enclosure",
       "className" : "chassis.ChassisPanel",
-      "notes" : [ "One Enclosure draws a whole box, so use one per box rather than one per side. Also select Drill Hole for the round holes of its jacks, pots, switches and LEDs, and the Rectangular, Elliptical or Polygonal Cutout for any other openings" ]
+      "notes" : [ "One Enclosure draws a whole box, so use one per box rather than one per side. Also select Chassis Hole for the round holes of its jacks, pots, switches and LEDs, and the Rectangular, Elliptical or Polygonal Cutout for any other openings" ]
     }, {
       "name" : "Polygonal Cutout",
       "className" : "chassis.PolygonalCutout"

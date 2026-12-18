@@ -53,6 +53,7 @@ import org.diylc.core.*;
 import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
 import org.diylc.filter.IComponentFilter;
+import org.diylc.filter.IMirroringFilter;
 import org.diylc.netlist.ContinuityGraph;
 import org.diylc.netlist.NetlistBuilder;
 import org.diylc.utils.Constants;
@@ -197,7 +198,8 @@ public class DrawingManager {
         drawOptions.contains(DrawOption.LIGHT_THEME) ? Constants.DEFAULT_THEME : theme;
     DrawingContext context = new DrawingContext(project, drawingTheme,
         drawOptions.contains(DrawOption.OUTLINE_MODE),
-        configManager.readBoolean(IPlugInPort.HI_QUALITY_RENDER_KEY, false), g2dWrapper);
+        configManager.readBoolean(IPlugInPort.HI_QUALITY_RENDER_KEY, false),
+        configManager.readBoolean(IPlugInPort.METRIC_KEY, true), g2dWrapper);
 
     configureRenderingHints(g2d, drawOptions);
 
@@ -312,6 +314,14 @@ public class DrawingManager {
         }
         // after the locked composite, which is set on the canvas and would replace the fade
         g2dWrapper.setUndeclaredSide(IBoardSideComponent.sideOf(component));
+        AffineTransform mirrorTx = filter instanceof IMirroringFilter mirroringFilter
+            ? mirroringFilter.getMirror(component) : null;
+        // copying the transform costs an allocation, which only a mirrored component needs
+        AffineTransform unmirroredTx = mirrorTx == null ? null : g2dWrapper.getTransform();
+        if (mirrorTx != null) {
+          g2dWrapper.setMirrorDirection(G2DWrapper.MirrorDirection.HORIZONTAL);
+          g2dWrapper.transform(mirrorTx);
+        }
         // Draw the component through the g2dWrapper.
         long componentStart = System.nanoTime();
         try {
@@ -328,6 +338,10 @@ public class DrawingManager {
           LOG.error("Error drawing " + component.getName(), e);
           failedComponents.add(component);
         } finally {
+          if (mirrorTx != null) {
+            g2dWrapper.setTransform(unmirroredTx);
+            g2dWrapper.setMirrorDirection(G2DWrapper.MirrorDirection.NONE);
+          }
           // just in case, stop all tracking
           g2dWrapper.stopTrackingContinuityArea();
           g2dWrapper.stopTracking();

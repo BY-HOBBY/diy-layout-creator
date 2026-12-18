@@ -1,5 +1,5 @@
 {
-  "version" : "6.13.0",
+  "version" : "6.14.0",
   "components" : [ {
     "name" : "Blank Board",
     "className" : "boards.BlankBoard",
@@ -7,7 +7,7 @@
     "namePrefix" : "Board",
     "description" : "Blank circuit board",
     "creationMethod" : "SINGLE_CLICK",
-    "notes" : [ "Use 'Explicit' value for 'Dimension Mode' when placing a new board. The single control point places the top-left corner and 'Explicit Length' and 'Explicit Width' properties determine the dimensions", "Set 'Underside Display' only if explicitly asked to. The values other than 'NONE' render the mirror image of the board in the provided direction with the offset controlled by 'Underside Offset'", "Use this board as a base of PCB, eyelet and turret boards unless asked otherwise", "When the board needs mounting holes, because the request asks for them or the board goes into an enclosure, also select Drill Hole and use one Drill Hole per hole", "It has no copper and connects nothing. Gerber export makes each Blank Board its own PCB, holding the parts whose first control point lies on it; parts on no Blank Board are left out" ],
+    "notes" : [ "Use 'Explicit' value for 'Dimension Mode' when placing a new board. The single control point places the top-left corner and 'Explicit Length' and 'Explicit Width' properties determine the dimensions", "Set 'Underside Display' only if explicitly asked to. The values other than 'NONE' render the mirror image of the board in the provided direction with the offset controlled by 'Underside Offset'", "Use this board as a base of PCB, eyelet and turret boards unless asked otherwise", "When the board needs mounting holes, because the request asks for them or the board goes into an enclosure, also select PCB Drill Hole and use one PCB Drill Hole per hole", "It has no copper and connects nothing. Gerber export makes each Blank Board its own PCB, holding the parts whose first control point lies on it; parts on no Blank Board are left out" ],
     "properties" : [ {
       "name" : "Alpha",
       "type" : "Percentage",
@@ -393,6 +393,40 @@
       "type" : "Boolean",
       "defaultValue" : "true"
     } ]
+  }, {
+    "name" : "PCB Drill Hole",
+    "className" : "electromechanical.DrillHole",
+    "category" : "Boards",
+    "namePrefix" : "Hole",
+    "description" : "Drill hole marker for a PCB, exported to the Gerber drill file",
+    "creationMethod" : "SINGLE_CLICK",
+    "notes" : [ "Use for the mounting holes of a PCB such as a Blank Board; for the holes in an Enclosure use Chassis Hole", "The single control point is the centre of the hole and 'Diameter' is the drilled size, e.g. 3.2mm for an M3 mounting screw. Place mounting holes inside the board, typically one near each corner and clear of the components and traces", "A hole is not conductive and has no terminals, so nothing connects to it; on a PCB it is exported as a non-plated drill" ],
+    "properties" : [ {
+      "name" : "Alpha",
+      "type" : "Percentage",
+      "format" : "number without the % sign, e.g. 100",
+      "defaultValue" : "100"
+    }, {
+      "name" : "Color",
+      "type" : "Color",
+      "format" : "hex",
+      "defaultValue" : "#000000"
+    }, {
+      "name" : "Diameter",
+      "type" : "Size",
+      "format" : "(value)(unit)",
+      "possibleUnits" : [ "px", "mm", "cm", "m", "in", "ft", "yd" ],
+      "defaultValue" : "3mm"
+    }, {
+      "name" : "Display",
+      "type" : "Display",
+      "possibleValues" : [ "NAME", "VALUE", "NONE", "BOTH" ],
+      "defaultValue" : "VALUE"
+    } ],
+    "pinout" : {
+      "pinCount" : 1,
+      "labels" : "none"
+    }
   }, {
     "name" : "Perf Board w/ Pads",
     "className" : "boards.PerfBoard",
@@ -11603,13 +11637,50 @@
       } ]
     }
   }, {
+    "name" : "Chassis Hole",
+    "className" : "chassis.ChassisHole",
+    "category" : "Hardware",
+    "namePrefix" : "Hole",
+    "description" : "Round hole drilled or punched through an enclosure or chassis panel",
+    "creationMethod" : "SINGLE_CLICK",
+    "notes" : [ "The single control point is the centre of the hole and 'Diameter' is the drilled size. Draw each hole on the Enclosure panel it goes through, inside that panel's outline", "A hole is not conductive and has no terminals, so nothing connects to it" ],
+    "properties" : [ {
+      "name" : "Alpha",
+      "type" : "Percentage",
+      "format" : "number without the % sign, e.g. 100",
+      "defaultValue" : "100"
+    }, {
+      "name" : "Color",
+      "type" : "Color",
+      "format" : "hex",
+      "defaultValue" : "#000000"
+    }, {
+      "name" : "Diameter",
+      "type" : "Size",
+      "format" : "(value)(unit)",
+      "possibleUnits" : [ "px", "mm", "cm", "m", "in", "ft", "yd" ],
+      "defaultValue" : "3mm"
+    }, {
+      "name" : "Display",
+      "type" : "Display",
+      "possibleValues" : [ "NAME", "VALUE", "NONE", "BOTH" ],
+      "defaultValue" : "VALUE"
+    }, {
+      "name" : "Name",
+      "type" : "String"
+    } ],
+    "pinout" : {
+      "pinCount" : 1,
+      "labels" : "none"
+    }
+  }, {
     "name" : "Dial Scale",
     "className" : "chassis.DialScale",
     "category" : "Hardware",
     "namePrefix" : "DS",
     "description" : "Control panel dial scale",
     "creationMethod" : "SINGLE_CLICK",
-    "notes" : [ "The single control point is the centre of the scale; place it on the centre of the pot's Drill Hole. 'Diameter' (1in by default) is the circle the marks sit on", "The scale sweeps 300 degrees clockwise from the 7 o'clock to the 5 o'clock position" ],
+    "notes" : [ "The single control point is the centre of the scale; place it on the centre of the pot's Chassis Hole. 'Diameter' (1in by default) is the circle the marks sit on", "The scale sweeps 300 degrees clockwise from the 7 o'clock to the 5 o'clock position" ],
     "properties" : [ {
       "name" : "Color",
       "type" : "Color",
@@ -11650,42 +11721,13 @@
       "labels" : "none"
     }
   }, {
-    "name" : "Drill Hole",
-    "className" : "electromechanical.DrillHole",
-    "category" : "Hardware",
-    "namePrefix" : "Hole",
-    "description" : "Drill hole marker for PCB, chassis or faceplate",
-    "creationMethod" : "SINGLE_CLICK",
-    "notes" : [ "Use for round holes: the mounting holes of a Blank Board, and the holes for jacks, pots, switches and LEDs in an Enclosure; for other openings in an Enclosure use the Rectangular, Elliptical or Polygonal Cutout", "The single control point is the centre of the hole and 'Diameter' is the drilled size, e.g. 3.2mm for an M3 mounting screw. Place mounting holes inside the board, typically one near each corner and clear of the components and traces", "A hole is not conductive and has no terminals, so nothing connects to it; on a PCB it is exported as a non-plated drill" ],
-    "properties" : [ {
-      "name" : "Alpha",
-      "type" : "Percentage",
-      "format" : "number without the % sign, e.g. 100",
-      "defaultValue" : "100"
-    }, {
-      "name" : "Color",
-      "type" : "Color",
-      "format" : "hex",
-      "defaultValue" : "#000000"
-    }, {
-      "name" : "Diameter",
-      "type" : "Size",
-      "format" : "(value)(unit)",
-      "possibleUnits" : [ "px", "mm", "cm", "m", "in", "ft", "yd" ],
-      "defaultValue" : "3mm"
-    } ],
-    "pinout" : {
-      "pinCount" : 1,
-      "labels" : "none"
-    }
-  }, {
     "name" : "Elliptical Cutout",
     "className" : "chassis.EllipticalCutout",
     "category" : "Hardware",
     "namePrefix" : "ELC",
     "description" : "Elliptical chassis cutout",
     "creationMethod" : "SINGLE_CLICK",
-    "notes" : [ "Drawing only: it conducts nothing, connects nothing and never appears in the BOM", "For a round hole use Drill Hole, which is placed by its centre and 'Diameter'", "The two control points are opposite corners of the rectangle that holds the ellipse" ],
+    "notes" : [ "Drawing only: it conducts nothing, connects nothing and never appears in the BOM", "For a round hole use Chassis Hole, which is placed by its centre and 'Diameter'", "The two control points are opposite corners of the rectangle that holds the ellipse" ],
     "properties" : [ {
       "name" : "Alpha",
       "type" : "Percentage",
@@ -11708,6 +11750,11 @@
       "format" : "hex",
       "defaultValue" : "#FFFFFF"
     }, {
+      "name" : "Display",
+      "type" : "Display",
+      "possibleValues" : [ "NAME", "VALUE", "NONE", "BOTH" ],
+      "defaultValue" : "VALUE"
+    }, {
       "name" : "Name",
       "type" : "String"
     } ]
@@ -11718,7 +11765,7 @@
     "namePrefix" : "ENC",
     "description" : "Top panel of an enclosure or chassis, optionally with its sides unfolded",
     "creationMethod" : "SINGLE_CLICK",
-    "notes" : [ "One Enclosure draws a whole box, so use one per box rather than one per side. Also select Drill Hole for the round holes of its jacks, pots, switches and LEDs, and the Rectangular, Elliptical or Polygonal Cutout for any other openings", "Draw each hole and cutout on the panel it goes through, inside that panel's outline", "The two control points are opposite corners of the enclosure's top panel. With 'Height' above zero the sides are unfolded around it as an exploded view, each as tall as 'Height' and set 'Spacing' apart from it: the front against the top panel's upper edge, the back against its lower edge and, when 'Sides' is All, the left and right sides against its left and right edges. The bottom is never drawn. With 'Sides' set to None, or 'Height' at zero, it is a single flat panel of any size, such as one side of a chassis drawn on its own", "The enclosure is not conductive in the netlist: jacks, pots and lugs drawn on it are not joined through it, so chassis ground points must be connected explicitly", "A datasheet model is a Hammond enclosure part number such as 1590BB, 1550B or 1444-32, or a generic size such as 125B, and is stored as 'Value'; it sets the top panel to the enclosure's length and width, upright for pedal-sized die-cast boxes up to 125 mm long and horizontal for bigger boxes and amplifier chassis and 'Height' to its wall height. 125B is a generic size sold by several makers; its Hammond equivalent is 1590N1" ],
+    "notes" : [ "One Enclosure draws a whole box, so use one per box rather than one per side. Also select Chassis Hole for the round holes of its jacks, pots, switches and LEDs, and the Rectangular, Elliptical or Polygonal Cutout for any other openings", "Draw each hole and cutout on the panel it goes through, inside that panel's outline", "'View' says which face the drawing shows: From Inside, the default, is the wiring side, as amplifier chassis are drawn; From Outside is the face a user sees, as pedals are often drawn. The Drill Plan export mirrors an enclosure drawn From Inside, so that the template fits the outside face", "The two control points are opposite corners of the enclosure's top panel. With 'Height' above zero the sides are unfolded around it as an exploded view, each as tall as 'Height' and set 'Spacing' apart from it: the front against the top panel's upper edge, the back against its lower edge and, when 'Sides' is All, the left and right sides against its left and right edges. The bottom is never drawn. With 'Sides' set to None, or 'Height' at zero, it is a single flat panel of any size, such as one side of a chassis drawn on its own", "The enclosure is not conductive in the netlist: jacks, pots and lugs drawn on it are not joined through it, so chassis ground points must be connected explicitly", "A datasheet model is a Hammond enclosure part number such as 1590BB, 1550B or 1444-32, or a generic size such as 125B, and is stored as 'Value'; it sets the top panel to the enclosure's length and width, upright for pedal-sized die-cast boxes up to 125 mm long and horizontal for bigger boxes and amplifier chassis and 'Height' to its wall height. 125B is a generic size sold by several makers; its Hammond equivalent is 1590N1" ],
     "datasheetModels" : [ "1444-10", "1444-1172", "1444-12", "1444-1372", "1444-14", "1444-15", "1444-16", "1444-17132", "1444-18", "1444-22", "1444-26", "1444-29", "1444-30", "1444-45351", "1444-542", "1444-6", "1444-6415", "1444-772", "1444-8", "1444-84515", "1444-862", "1444-9", "1444-9552", "1444-972", "1444-1053", "1444-10825", "1444-12103", "1444-12123", "1444-1273", "1444-12825", "1444-14103", "1444-1463", "1444-1573", "1444-1593", "1444-17123", "1444-17133", "1444-17143", "1444-17173", "1444-1763", "1444-1773", "1444-1783", "1444-20", "1444-24", "1444-28", "1444-32", "1444-643", "1444-753", "1444-95525", "1444-9553", "1444-17105", "1444-17134", "1444-17135", "1444-17154", "1444-17156", "1444-17174", "1444-33", "1441-10", "1441-12", "1441-14", "1441-15", "1441-16", "1441-18", "1441-20", "1441-22", "1441-24", "1441-26", "1441-28", "1441-29", "1441-30", "1441-32", "1441-33", "1441-34", "1441-36", "1441-38", "1441-40", "1441-42", "1441-6", "1441-8", "1441-9", "1550A", "1550B", "1550C", "1550D", "1550E", "1550F", "1550G", "1550H", "1550J", "1550K", "1550L", "1550M", "1550N", "1550P", "1550Q", "1590A", "1590B", "1590B2", "1590B3", "1590BB", "1590BB2", "1590BBS", "1590BS", "1590BX", "1590BX2", "1590C", "1590CE", "1590D", "1590DD", "1590DE", "1590E", "1590EE", "1590F", "1590G", "1590G2", "1590H", "1590J", "1590K", "1590KK", "1590LB", "1590LLB", "1590N1", "1590P1", "1590Q", "1590R1", "1590S", "1590T", "1590U", "1590V", "1590X", "1590XX", "1590Y", "125B" ],
     "properties" : [ {
       "name" : "Alpha",
@@ -11765,6 +11812,11 @@
       "name" : "Value",
       "type" : "String",
       "defaultValue" : "125B"
+    }, {
+      "name" : "View",
+      "type" : "View",
+      "possibleValues" : [ "INSIDE", "OUTSIDE" ],
+      "defaultValue" : "INSIDE"
     } ]
   }, {
     "name" : "Polygonal Cutout",
@@ -11795,6 +11847,11 @@
       "type" : "Color",
       "format" : "hex",
       "defaultValue" : "#FFFFFF"
+    }, {
+      "name" : "Display",
+      "type" : "Display",
+      "possibleValues" : [ "NAME", "VALUE", "NONE", "BOTH" ],
+      "defaultValue" : "VALUE"
     }, {
       "name" : "Edges",
       "type" : "PointCount",
@@ -11833,6 +11890,11 @@
       "type" : "Color",
       "format" : "hex",
       "defaultValue" : "#FFFFFF"
+    }, {
+      "name" : "Display",
+      "type" : "Display",
+      "possibleValues" : [ "NAME", "VALUE", "NONE", "BOTH" ],
+      "defaultValue" : "VALUE"
     }, {
       "name" : "Name",
       "type" : "String"

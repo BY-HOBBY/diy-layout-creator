@@ -43,7 +43,7 @@ import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
 
 @AiNote("The single control point is the centre of the scale; place it on the centre of the pot's "
-    + "Drill Hole. 'Diameter' (1in by default) is the circle the marks sit on")
+    + "Chassis Hole. 'Diameter' (1in by default) is the circle the marks sit on")
 @AiNote("The scale sweeps 300 degrees clockwise from the 7 o'clock to the 5 o'clock position")
 @ComponentDescriptor(name = "Dial Scale", author = "Branislav Stojkovic", category = "Hardware",
     instanceNamePrefix = "DS", description = "Control panel dial scale", zOrder = IDIYComponent.CHASSIS + 0.1,

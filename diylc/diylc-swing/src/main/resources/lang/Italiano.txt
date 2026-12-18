@@ -748,3 +748,6 @@ Could not open the file dialog. %s|Impossibile aprire la finestra di dialogo dei
 Aged Paper|Carta invecchiata
 Could not save building block: %s|Impossibile salvare il blocco di costruzione: %s
 %s building block(s) imported.|%s blocco/i di costruzione importato/i.
+Drill Plan|Piano di foratura
+From Inside|Dall'interno
+From Outside|Dall'esterno

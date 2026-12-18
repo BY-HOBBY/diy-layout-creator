@@ -57,6 +57,7 @@ import org.diylc.core.measures.ResizeDimensions;
 import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
 import org.diylc.filter.IComponentFilter;
+import org.diylc.filter.IMirroringFilter;
 import org.diylc.lang.LangUtil;
 import org.diylc.netlist.INetlistParser;
 import org.diylc.netlist.Netlist;
@@ -515,12 +516,19 @@ public class Presenter implements IPlugInPort {
       }
     }
 
-    // Concatenate the specified filter with our own filter that removes hidden layers
-    IComponentFilter newFiler = new IComponentFilter() {
+    // Concatenate the specified filter with our own filter that removes hidden layers, passing on
+    // any mirroring it asks for
+    IMirroringFilter newFiler = new IMirroringFilter() {
 
       @Override
       public boolean testComponent(IDIYComponent<?> component) {
         return (filter == null || filter.testComponent(component)) && isComponentVisible(component);
+      }
+
+      @Override
+      public AffineTransform getMirror(IDIYComponent<?> component) {
+        return filter instanceof IMirroringFilter mirroringFilter
+            ? mirroringFilter.getMirror(component) : null;
       }
     };
 

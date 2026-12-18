@@ -45,12 +45,14 @@ public class FileMenuPlugin implements IPlugIn, IDynamicSubmenuHandler {
   private static final String FILE_TITLE = "File";
   private static final String TRACE_MASK_TITLE = "Trace Mask";
   private static final String SILK_SCREEN_TITLE = "Silkscreen";
+  private static final String DRILL_PLAN_TITLE = "Drill Plan";
   private static final String INTEGRATION_TITLE = "Integration";
   private static final String PROJECT_TITLE = "Project";
 
   private ProjectDrawingProvider drawingProvider;
   private TraceMaskDrawingProvider traceMaskDrawingProvider;
   private SilkScreenDrawingProvider silkScreenDrawingProvider;
+  private DrillPlanDrawingProvider drillPlanDrawingProvider;
 
   private ISwingUI swingUI;
   private IPlugInPort plugInPort;
@@ -66,6 +68,7 @@ public class FileMenuPlugin implements IPlugIn, IDynamicSubmenuHandler {
     this.drawingProvider = new ProjectDrawingProvider(plugInPort, false, true, false, true);
     this.traceMaskDrawingProvider = new TraceMaskDrawingProvider(plugInPort);
     this.silkScreenDrawingProvider = new SilkScreenDrawingProvider(plugInPort);
+    this.drillPlanDrawingProvider = new DrillPlanDrawingProvider(plugInPort);
 
     ActionFactory actionFactory = ActionFactory.getInstance();
     swingUI.injectMenuAction(actionFactory.createNewAction(plugInPort), FILE_TITLE);
@@ -108,6 +111,18 @@ public class FileMenuPlugin implements IPlugIn, IDynamicSubmenuHandler {
         actionFactory.createPrintAction(silkScreenDrawingProvider, swingUI,
             Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | KeyEvent.ALT_DOWN_MASK),
         SILK_SCREEN_TITLE);
+
+    swingUI.injectSubmenu(DRILL_PLAN_TITLE, IconLoader.Hammer.getIcon(), FILE_TITLE);
+    swingUI.injectMenuAction(actionFactory.createExportPDFAction(plugInPort,
+        drillPlanDrawingProvider, swingUI, " (drill plan)"), DRILL_PLAN_TITLE);
+    swingUI.injectMenuAction(actionFactory.createExportPNGAction(plugInPort,
+        drillPlanDrawingProvider, swingUI, " (drill plan)"), DRILL_PLAN_TITLE);
+    // Shift and Alt are taken by the trace mask and the silkscreen
+    swingUI.injectMenuAction(
+        actionFactory.createPrintAction(drillPlanDrawingProvider, swingUI,
+            Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | KeyEvent.SHIFT_DOWN_MASK
+                | KeyEvent.ALT_DOWN_MASK),
+        DRILL_PLAN_TITLE);
 
 
     swingUI.injectMenuAction(null, FILE_TITLE);
