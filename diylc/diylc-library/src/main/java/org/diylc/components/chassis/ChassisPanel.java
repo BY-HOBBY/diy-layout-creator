@@ -42,6 +42,7 @@ import org.diylc.core.annotations.ComponentDescriptor;
 import org.diylc.core.annotations.EditableProperty;
 import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
+import org.diylc.utils.Constants;
 
 @AiNote(value = "One Enclosure draws a whole box, so use one per box rather than one per side. "
     + "Also select Chassis Hole for the round holes of its jacks, pots, switches and LEDs, and the "
@@ -164,9 +165,10 @@ public class ChassisPanel extends AbstractTransparentComponent<String>
     int length = (int) (secondPoint.getY() - firstPoint.getY());
     int radius = (int) getEdgeRadius().convertToPixels();
     Rectangle2D[] sidePanels = getSidePanels();
-    if (componentState != ComponentState.DRAGGING && !context.isOutlineMode()) {
+    if (componentState != ComponentState.DRAGGING) {
       Composite oldComposite = applyAlpha(g2d, componentState);
-      g2d.setColor(color);
+      // in outline mode the fill is invisible, but it still marks the area that can be clicked
+      g2d.setColor(context.isOutlineMode() ? Constants.TRANSPARENT_COLOR : color);
       if (radius == 0) {
         g2d.fillRect(x, y, width, length);
       } else {

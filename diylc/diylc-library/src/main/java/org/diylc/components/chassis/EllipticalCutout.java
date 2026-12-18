@@ -35,6 +35,7 @@ import org.diylc.core.annotations.AiNote.Scope;
 import org.diylc.core.annotations.BomPolicy;
 import org.diylc.core.annotations.ComponentDescriptor;
 import org.diylc.core.annotations.EditableProperty;
+import org.diylc.utils.Constants;
 
 @AiNote(value = "For a round hole use Chassis Hole, which is placed by its centre and 'Diameter'",
     scope = Scope.SELECTION)
@@ -56,9 +57,10 @@ public class EllipticalCutout extends AbstractShape {
   public void draw(Graphics2D g2d, ComponentState componentState, DrawingContext context) {
     g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke((int) borderThickness.convertToPixels()));
 
-    if (componentState != ComponentState.DRAGGING && !context.isOutlineMode()) {
+    if (componentState != ComponentState.DRAGGING) {
       Composite oldComposite = applyAlpha(g2d, componentState);
-      g2d.setColor(color);
+      // in outline mode the fill is invisible, but it still marks the area that can be clicked
+      g2d.setColor(context.isOutlineMode() ? Constants.TRANSPARENT_COLOR : color);
       g2d.fillOval((int) Math.round(firstPoint.getX()), (int) Math.round(firstPoint.getY()), (int)(secondPoint.getX() - firstPoint.getX()), (int)(secondPoint.getY() - firstPoint.getY()));
       g2d.setComposite(oldComposite);
     }

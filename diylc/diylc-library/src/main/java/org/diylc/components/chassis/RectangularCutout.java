@@ -36,6 +36,7 @@ import org.diylc.core.annotations.ComponentDescriptor;
 import org.diylc.core.annotations.EditableProperty;
 import org.diylc.core.measures.Size;
 import org.diylc.core.measures.SizeUnit;
+import org.diylc.utils.Constants;
 
 @AiNote("The two control points are opposite corners of the cutout")
 @ComponentDescriptor(name = "Rectangular Cutout", author = "Branislav Stojkovic", category = "Hardware",
@@ -57,9 +58,10 @@ public class RectangularCutout extends AbstractShape {
   public void draw(Graphics2D g2d, ComponentState componentState, DrawingContext context) {
     g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke((int) borderThickness.convertToPixels()));
     int radius = (int) edgeRadius.convertToPixels();
-    if (componentState != ComponentState.DRAGGING && !context.isOutlineMode()) {
+    if (componentState != ComponentState.DRAGGING) {
       Composite oldComposite = applyAlpha(g2d, componentState);
-      g2d.setColor(color);
+      // in outline mode the fill is invisible, but it still marks the area that can be clicked
+      g2d.setColor(context.isOutlineMode() ? Constants.TRANSPARENT_COLOR : color);
       g2d.fillRoundRect((int) Math.round(firstPoint.getX()), (int) Math.round(firstPoint.getY()), (int)(secondPoint.getX() - firstPoint.getX()), (int)(secondPoint.getY() - firstPoint.getY()), radius,
           radius);
       g2d.setComposite(oldComposite);

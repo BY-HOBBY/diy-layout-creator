@@ -38,6 +38,7 @@ import org.diylc.core.annotations.AiNote;
 import org.diylc.core.annotations.BomPolicy;
 import org.diylc.core.annotations.ComponentDescriptor;
 import org.diylc.core.annotations.EditableProperty;
+import org.diylc.utils.Constants;
 
 @AiNote("Each control point is a corner, joined in order and closed back to the first; set "
     + "'Edges' (_3 to _8) first, then place every corner")
@@ -64,7 +65,8 @@ public class PolygonalCutout extends AbstractShape {
   @Override
   public void draw(Graphics2D g2d, ComponentState componentState, DrawingContext context) {
     g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke((int) borderThickness.convertToPixels()));
-    g2d.setColor(color);
+    // in outline mode the fill is invisible, but it still marks the area that can be clicked
+    g2d.setColor(context.isOutlineMode() ? Constants.TRANSPARENT_COLOR : color);
     int[] xPoints = new int[controlPoints.length];
     int[] yPoints = new int[controlPoints.length];
     for (int i = 0; i < controlPoints.length; i++) {
@@ -72,11 +74,9 @@ public class PolygonalCutout extends AbstractShape {
       yPoints[i] = (int)controlPoints[i].getY();
     }
 
-    if (!context.isOutlineMode()) {
-      Composite oldComposite = applyAlpha(g2d, componentState);
-      g2d.fillPolygon(xPoints, yPoints, controlPoints.length);
-      g2d.setComposite(oldComposite);
-    }
+    Composite oldComposite = applyAlpha(g2d, componentState);
+    g2d.fillPolygon(xPoints, yPoints, controlPoints.length);
+    g2d.setComposite(oldComposite);
 
     // Do not track any changes that follow because the whole board has been
     // tracked so far.
