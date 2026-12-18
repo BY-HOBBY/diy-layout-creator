@@ -65,11 +65,12 @@ public class SaveAsBlockAction extends AbstractAction {
       if (blockName == null || blockName.isEmpty())
         return;
 
-      if (blockExists(blockName)) {
+      String existing = plugInPort.findBlockName(blockName);
+      if (existing != null) {
         int overwrite = JOptionPane.showConfirmDialog(null,
             String.format(
                 LangUtil.translate("A building block named \"%s\" already exists. Overwrite it?"),
-                blockName),
+                existing),
             LangUtil.translate("Save as Building Block"), JOptionPane.YES_NO_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE);
         if (overwrite == JOptionPane.NO_OPTION)
@@ -89,16 +90,6 @@ public class SaveAsBlockAction extends AbstractAction {
       }
       return;
     }
-  }
-
-  // block names are file names, which macOS and Windows compare without case
-  private boolean blockExists(String blockName) {
-    for (String name : plugInPort.getBlockNames()) {
-      if (name.equalsIgnoreCase(blockName)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   @SuppressWarnings("unchecked")

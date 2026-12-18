@@ -224,7 +224,7 @@ public class BuildingBlockManager {
       String name = toFileName(block.getName());
       // a user who had the block before the import date existed keeps their copy, edited or
       // not, and one who deleted it gets it back once
-      if (findBlockName(name) == null) {
+      if (findExisting(name) == null) {
         try {
           writeBlock(name, block.getComponents());
           addBlockName(name);
@@ -480,8 +480,12 @@ public class BuildingBlockManager {
     projectFileManager.writeProjectToFile(project, getBlockFile(name).getAbsolutePath());
   }
 
+  public String findBlockName(String blockName) {
+    return findExisting(toFileName(blockName));
+  }
+
   // file names are compared without case, because macOS and Windows do
-  private String findBlockName(String name) {
+  private String findExisting(String name) {
     for (String blockName : blockNames) {
       if (blockName.equalsIgnoreCase(name)) {
         return blockName;
@@ -493,7 +497,7 @@ public class BuildingBlockManager {
   private String uniqueName(String name) {
     String candidate = name;
     int i = 2;
-    while (findBlockName(candidate) != null) {
+    while (findExisting(candidate) != null) {
       candidate = name + " (" + i++ + ")";
     }
     return candidate;
@@ -501,7 +505,7 @@ public class BuildingBlockManager {
 
   // replacing "Preamp" with "preamp" must not leave both behind on a case-sensitive file system
   private void removeDifferentlyCased(String name) {
-    String existing = findBlockName(name);
+    String existing = findExisting(name);
     if (existing != null && !existing.equals(name)) {
       getBlockFile(existing).delete();
       blockNames.remove(existing);

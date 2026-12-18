@@ -48,12 +48,13 @@ public class ImportBlocksAction extends AbstractAction {
     for (File file : files) {
       String fileName = file.getName();
       if (fileName.toLowerCase().endsWith(DIY_EXTENSION)) {
-        String blockName = fileName.substring(0, fileName.length() - DIY_EXTENSION.length());
-        if (blockExists(blockName)) {
+        String existing = plugInPort.findBlockName(
+            fileName.substring(0, fileName.length() - DIY_EXTENSION.length()));
+        if (existing != null) {
           int answer = swingUI.showConfirmDialog(
               String.format(
                   LangUtil.translate("A building block named \"%s\" already exists. Overwrite it?"),
-                  blockName),
+                  existing),
               LangUtil.translate("Import Building Blocks"), IView.YES_NO_CANCEL_OPTION,
               IView.WARNING_MESSAGE);
           if (answer == IView.NO_OPTION) {
@@ -100,15 +101,5 @@ public class ImportBlocksAction extends AbstractAction {
             ISwingUI.ERROR_MESSAGE);
       }
     }, true);
-  }
-
-  // block names are file names, which macOS and Windows compare without case
-  private boolean blockExists(String blockName) {
-    for (String name : plugInPort.getBlockNames()) {
-      if (name.equalsIgnoreCase(blockName)) {
-        return true;
-      }
-    }
-    return false;
   }
 }

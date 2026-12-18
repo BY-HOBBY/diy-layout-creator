@@ -266,6 +266,16 @@ public class BuildingBlockManagerTest {
   }
 
   @Test
+  public void findBlockNameMatchesTheNameTheBlockWouldBeSavedAs() throws Exception {
+    saveBlock("Fuzz-Drive", new TwoPointTestComponent("R1", new Point2D.Double(0, 0),
+        new Point2D.Double(10, 0)));
+
+    assertEquals("Fuzz-Drive", manager.findBlockName("Fuzz/Drive"));
+    assertEquals(BLOCK_NAME, manager.findBlockName("testblock"));
+    assertEquals(null, manager.findBlockName("Tremolo"));
+  }
+
+  @Test
   public void onlyDiyFilesDirectlyInTheBlocksFolderAreBlockFiles() {
     assertTrue(manager.isBlockFile(manager.getBlockFile("Anything").getAbsolutePath()));
     assertFalse(manager.isBlockFile(new File(folder.getRoot(), "Project.diy").getAbsolutePath()));

@@ -54,6 +54,13 @@ public interface IBlockProcessor {
    */
   String getBlockFileName(String blockName);
 
+  /**
+   * @return the existing block that a block saved or imported under the given name would replace,
+   *         once the name is made safe for the file system and compared without case as macOS and
+   *         Windows compare file names, or null when there is none
+   */
+  String findBlockName(String blockName);
+
   void saveSelectionAsBlock(String blockName) throws IOException;
 
   /**

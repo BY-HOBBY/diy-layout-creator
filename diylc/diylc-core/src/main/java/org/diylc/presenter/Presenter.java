@@ -3302,6 +3302,11 @@ public class Presenter implements IPlugInPort {
   }
 
   @Override
+  public String findBlockName(String blockName) {
+    return buildingBlockManager.findBlockName(blockName);
+  }
+
+  @Override
   public String getBlockFileName(String blockName) {
     return buildingBlockManager.getBlockFile(blockName).getAbsolutePath();
   }
