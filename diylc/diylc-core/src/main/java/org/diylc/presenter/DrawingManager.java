@@ -28,10 +28,8 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
-import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -39,7 +37,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,12 +45,8 @@ import org.apache.log4j.Logger;
 
 import org.diylc.common.*;
 import org.diylc.core.*;
-import org.diylc.core.measures.Size;
-import org.diylc.core.measures.SizeUnit;
 import org.diylc.filter.IComponentFilter;
 import org.diylc.filter.IMirroringFilter;
-import org.diylc.netlist.ContinuityGraph;
-import org.diylc.netlist.NetlistBuilder;
 import org.diylc.utils.Constants;
 
 /**
@@ -83,15 +76,8 @@ public class DrawingManager {
   public static Color SELECTED_CONTROL_POINT_COLOR = Color.green;
 
 
-  // Maps keyed by object reference.
-  // Keeps Area object of each drawn component.
-  private Map<IDIYComponent<?>, ComponentArea> componentAreaMap;
-  // Maps components to the last state they are drawn in. Also, used to
-  // determine which components are invalidated when they are not in the map.
-  private Map<IDIYComponent<?>, ComponentState> lastDrawnStateMap;
-
-  private List<Area> currentContinuityAreas;
-  private ContinuityGraph continuityGraphCache = null;
+  private final ComponentAreaIndex areaIndex;
+  private final ContinuityModel continuityModel;
 
   private Composite slotComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f);
   private Composite lockedComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f);
@@ -106,15 +92,13 @@ public class DrawingManager {
   private long statReportFrequencyMs = 1000 * 60;
   private Counter totalStats = new Counter();
 
-  private List<Area> proximityMarkers = null;
-
   // the board whose underside mirror the component in the slot is being placed through
   private IBoard slotMirrorBoard = null;
 
-  public DrawingManager() {
+  public DrawingManager(ComponentAreaIndex areaIndex, ContinuityModel continuityModel) {
     super();
-    componentAreaMap = new LinkedHashMap<IDIYComponent<?>, ComponentArea>();
-    lastDrawnStateMap = new HashMap<IDIYComponent<?>, ComponentState>();
+    this.areaIndex = areaIndex;
+    this.continuityModel = continuityModel;
     String debugComponentAreasStr = System.getProperty(DEBUG_COMPONENT_AREAS);
     debugComponentAreas =
         debugComponentAreasStr != null && debugComponentAreasStr.equalsIgnoreCase("true");
@@ -254,8 +238,6 @@ public class DrawingManager {
           scaleFactor, drawOptions);
     }
 
-    // componentAreaMap.clear();
-
     for (int i = 0; i < project.getComponents().size(); i++) {
       IDIYComponent<?> component = project.getComponents().get(i);
       
@@ -266,7 +248,7 @@ public class DrawingManager {
       ComponentState state = componentStateMap.get(component);
       // Do not track the area if component is not invalidated and was
       // drawn in the same state.
-      boolean trackArea = lastDrawnStateMap.get(component) != state;
+      boolean trackArea = areaIndex.needsRecording(component, state);
       // areas are only recorded while drawing, so a component is drawn regardless of visibility
       // until they are
       boolean offScreen = !trackArea && isOffScreen(component, visibleRect);
@@ -340,10 +322,7 @@ public class DrawingManager {
           g2d.setClip(visibleClip);
         }
         if (trackArea && area != null && area.hasOutline()) {
-          componentAreaMap.put(component, area);
-          lastDrawnStateMap.put(component, state);
-          // the graph was built from the areas this one replaces
-          continuityGraphCache = null;
+          areaIndex.record(component, state, area);
         }
 
         try {
@@ -483,7 +462,7 @@ public class DrawingManager {
     if (debugComponentAreas) {
       g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke(1));
       g2d.setColor(Color.red);
-      for (ComponentArea area : componentAreaMap.values()) {
+      for (ComponentArea area : areaIndex.getAreas()) {
         g2d.draw(area.getOutlineArea());
       }
     }
@@ -492,29 +471,31 @@ public class DrawingManager {
     if (debugContinuityAreas) {
       g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke(1));
       g2d.setColor(Color.green);
-      for (ComponentArea area : componentAreaMap.values()) {
+      for (ComponentArea area : areaIndex.getAreas()) {
         for (Area a : area.getContinuityPositiveAreas())
           g2d.draw(a);
       }
       g2d.setColor(Color.blue);
-      for (ComponentArea area : componentAreaMap.values()) {
+      for (ComponentArea area : areaIndex.getAreas()) {
         for (Area a : area.getContinuityNegativeAreas())
           g2d.draw(a);
       }
     }
 
-    if (this.proximityMarkers != null) {
+    List<Area> proximityMarkers = continuityModel.getProximityMarkers();
+    if (proximityMarkers != null) {
       g2d.setStroke(ObjectCache.getInstance().fetchBasicStroke(2));
       g2d.setColor(Color.red);
-      for (Shape s : this.proximityMarkers)
+      for (Shape s : proximityMarkers)
         g2d.draw(s);
     }
 
-    if (currentContinuityAreas != null) {
+    List<Area> highlightedAreas = continuityModel.getHighlightedAreas();
+    if (highlightedAreas != null) {
       Composite oldComposite = g2d.getComposite();
       g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f));
       g2d.setColor(Color.green);
-      for (Area a : currentContinuityAreas)
+      for (Area a : highlightedAreas)
         g2d.fill(a);
       g2d.setComposite(oldComposite);
     }
@@ -606,7 +587,7 @@ public class DrawingManager {
     if (visibleRect == null) {
       return false;
     }
-    ComponentArea area = componentAreaMap.get(component);
+    ComponentArea area = areaIndex.getComponentArea(component);
     if (area == null || area.getDrawnBounds() == null) {
       return false;
     }
@@ -709,22 +690,6 @@ public class DrawingManager {
     }
   }
 
-  public void invalidateComponent(IDIYComponent<?> component) {
-    componentAreaMap.remove(component);
-    lastDrawnStateMap.remove(component);
-    proximityMarkers = null;
-  }
-
-  public ComponentArea getComponentArea(IDIYComponent<?> component) {
-    return componentAreaMap.get(component);
-  }
-
-  public void clearComponentAreaMap() {
-    componentAreaMap.clear();
-    lastDrawnStateMap.clear();
-    proximityMarkers = null;
-  }
-
   /**
    * Sets the board whose underside mirror the component being placed is drawn through, or null to
    * draw it in the main view.
@@ -733,70 +698,6 @@ public class DrawingManager {
    */
   public void setSlotMirrorBoard(IBoard slotMirrorBoard) {
     this.slotMirrorBoard = slotMirrorBoard;
-  }
-
-  public void clearContinuityArea() {
-    currentContinuityAreas = null;
-    continuityGraphCache = null;
-    proximityMarkers = null;
-  }
-
-  public List<IDIYComponent<?>> findComponentsAt(Point2D point, Project project) {
-    List<IDIYComponent<?>> components = new ArrayList<IDIYComponent<?>>();
-    for (int i = 0; i < project.getComponents().size(); i++) {
-      ComponentArea area = componentAreaMap.get(project.getComponents().get(i));
-      // the bounds rule most components out without merging their outline into an area
-      if (area != null && area.getOutlineBounds().contains(point)
-          && area.getOutlineArea().contains(point)) {
-        components.add(0, project.getComponents().get(i));
-      }
-    }
-    return components;
-  }
-
-  /**
-   * Finds the components that the underside mirror of a board shows at the specified point and that
-   * can be edited through it, top first, or none when the point is not in a mirror. The board
-   * itself is left out (see {@link UndersideMirror#isEditableThrough}).
-   *
-   * @param point
-   * @param project
-   * @return
-   */
-  public List<IDIYComponent<?>> findMirroredComponentsAt(Point2D point, Project project) {
-    List<IDIYComponent<?>> components = new ArrayList<IDIYComponent<?>>();
-    for (IBoard board : UndersideMirror.findBoardsMirroredAt(project, point)) {
-      for (IDIYComponent<?> component : findMirroredComponentsAt(point, project, board)) {
-        if (!components.contains(component)) {
-          components.add(component);
-        }
-      }
-    }
-    return components;
-  }
-
-  /**
-   * Finds the components that the underside mirror of the specified board shows at the specified
-   * point, other than the board itself, top first, or none when the point is not in that mirror.
-   *
-   * @param point
-   * @param project
-   * @param board
-   * @return
-   */
-  public List<IDIYComponent<?>> findMirroredComponentsAt(Point2D point, Project project,
-      IBoard board) {
-    List<IDIYComponent<?>> components = new ArrayList<IDIYComponent<?>>();
-    AffineTransform mirrorTx = UndersideMirror.createTransform(board);
-    if (mirrorTx == null || !UndersideMirror.getMirrorRegion(board).contains(point)) {
-      return components;
-    }
-    for (IDIYComponent<?> component : findComponentsAt(mirrorTx.transform(point, null), project)) {
-      if (UndersideMirror.isEditableThrough(board, component)) {
-        components.add(component);
-      }
-    }
-    return components;
   }
 
   public double getExtraSpace(Project project) {
@@ -822,153 +723,5 @@ public class DrawingManager {
     height *= zoomLevel;
 
     return new Dimension((int) width, (int) height);
-  }
-
-  public void findContinuityAreaAtPoint(Project project, Point2D p) {
-    if (continuityGraphCache == null) {
-      continuityGraphCache = getContinuityGraph(project);
-    }
-
-    currentContinuityAreas = continuityGraphCache.findAreasFor(p);
-  }
-
-  /**
-   * Returns the continuity areas recorded for the components of the specified project, with
-   * negative areas subtracted from the positive areas of the components below them.
-   *
-   * @param project
-   * @return
-   */
-  public List<ContinuityArea> getContinuityAreas(Project project) {
-    // Find all individual continuity areas for all components
-    List<ContinuityArea> preliminaryAreas = new ArrayList<ContinuityArea>();
-    List<Boolean> checkBreakout = new ArrayList<Boolean>();
-
-    // in z-order rather than the order the areas were recorded in, which changes every time a
-    // component is redrawn after an edit; a trace cut only cuts what lies below it
-    for (IDIYComponent<?> component : project.getComponents()) {
-      ComponentArea a = componentAreaMap.get(component);
-
-      if (a == null) {
-        continue;
-      }
-
-      int layerId;
-      
-      if (component instanceof ILayeredComponent) {
-        layerId = ((ILayeredComponent)component).getLayerId();
-      } else {
-        layerId = 0;
-      }
-      
-      Collection<Area> positiveAreas = a.getContinuityPositiveAreas();
-      if (positiveAreas != null) {
-        for (Area a1 : positiveAreas) {
-          // a copy, because negative areas are subtracted from it below and the recorded area must
-          // stay whole for when they move
-          preliminaryAreas.add(new ContinuityArea(layerId, new Area(a1)));
-          checkBreakout.add(false);
-        }
-      }
-      
-      Collection<Area> negativeAreas = a.getContinuityNegativeAreas();
-      if (negativeAreas != null) {
-        for (Area na : negativeAreas) {
-          for (int i = 0; i < preliminaryAreas.size(); i++) {
-            ContinuityArea a1 = preliminaryAreas.get(i);
-            if (a1.getLayerId() == layerId && a1.getArea().intersects(na.getBounds2D())) {
-              a1.getArea().subtract(na);
-              checkBreakout.set(i, true);
-            }
-          }
-        }
-      }
-    }
-
-    // Check if we need to break some areas out in case they are interrupted
-    List<ContinuityArea> areas = new ArrayList<ContinuityArea>();
-    for (int i = 0; i < preliminaryAreas.size(); i++) {
-      ContinuityArea a = preliminaryAreas.get(i);
-      if (checkBreakout.get(i)) {
-        List<Area> breakoutAreas = AreaUtils.tryAreaBreakout(a.getArea());
-        if (breakoutAreas.size() == 1) {
-          areas.add(a);
-        } else {
-          areas.addAll(breakoutAreas.stream()
-              .map(area -> new ContinuityArea(a.getLayerId(), area))
-              .collect(Collectors.toList())); 
-        }        
-      } else
-        areas.add(a);
-    }
-
-    return areas;
-  }
-
-  public ContinuityGraph getContinuityGraph(Project project) {
-    Set<Connection> connections = new HashSet<Connection>();
-    int z = 0;
-    for (IDIYComponent<?> c : project.getComponents()) {
-      if (!componentAreaMap.containsKey(c)) {
-        continue;
-      }
-      if (c instanceof IContinuity) {
-        for (int i = 0; i < c.getControlPointCount() - 1; i++)
-          for (int j = i + 1; j < c.getControlPointCount(); j++)
-            if (((IContinuity) c).arePointsConnected(i, j))
-              connections.add(new Connection(c.getControlPoint(i), c.getControlPoint(j), z));
-      }
-      z++;
-    }
-    
-    List<ContinuityArea> areas = getContinuityAreas(project);
-
-    return NetlistBuilder.buildContinuityGraph(areas, connections);
-  }
-
-  public List<Area> getContinuityAreaProximity(Project project, float threshold) {
-    List<ContinuityArea> continuityAreas = getContinuityAreas(project);
-    Stroke s = ObjectCache.getInstance().fetchBasicStroke(threshold - 1); // value eyeballed for
-                                                                          // approx good results
-
-    List<Area> areas = new ArrayList<>(continuityAreas.stream().map(ContinuityArea::getArea).toList());
-    AreaUtils.crunchAreas(areas, null);
-
-    List<Area> expanded = areas.parallelStream()
-        .map((a) -> new Area(s.createStrokedShape(a))).toList();
-
-    List<Area> intersections = new ArrayList<Area>();
-    for (int i = 0; i < expanded.size() - 1; i++) {
-      for (int j = i + 1; j < expanded.size(); j++) {
-        Area first = new Area(expanded.get(i));
-        Area second = expanded.get(j);
-        first.intersect(second);
-        if (!first.isEmpty())
-          intersections.add(first);
-      }
-    }
-
-    AreaUtils.crunchAreas(intersections, null);
-    double minSize = new Size(1d, SizeUnit.cm).convertToPixels();
-
-    List<Area> shapes = new ArrayList<Area>();
-    for (Area a : intersections) {
-      Rectangle2D bounds2d = a.getBounds2D();
-      if (bounds2d.getWidth() < minSize)
-        bounds2d = new Rectangle2D.Double(bounds2d.getCenterX() - minSize / 2, bounds2d.getY(),
-            minSize, bounds2d.getHeight());
-      if (bounds2d.getHeight() < minSize)
-        bounds2d = new Rectangle2D.Double(bounds2d.getX(), bounds2d.getCenterY() - minSize / 2,
-            bounds2d.getWidth(), minSize);
-
-      shapes.add(new Area(new Ellipse2D.Double(bounds2d.getX(), bounds2d.getY(),
-          bounds2d.getWidth(), bounds2d.getHeight())));
-    }
-
-    // AreaUtils.crunchAreas(shapes, null);
-
-    this.proximityMarkers = shapes;
-
-    return shapes;
   }
 }

@@ -39,6 +39,9 @@ import org.junit.Test;
 
 public class DrawingManagerTest {
 
+  private ComponentAreaIndex areaIndex;
+  private ContinuityModel continuityModel;
+
   private static final Theme DARK_THEME =
       new Theme("Dark", Color.black, Color.darkGray, null, Color.white);
 
@@ -138,7 +141,9 @@ public class DrawingManagerTest {
   }
 
   private DrawingManager createDrawingManager() {
-    return new DrawingManager();
+    areaIndex = new ComponentAreaIndex();
+    continuityModel = new ContinuityModel(areaIndex);
+    return new DrawingManager(areaIndex, continuityModel);
   }
 
   @Test
@@ -425,7 +430,7 @@ public class DrawingManagerTest {
     DrawingManager drawingManager = createDrawingManager();
 
     drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
-    drawingManager.invalidateComponent(component);
+    areaIndex.invalidateComponent(component);
     drawVisibleRect(drawingManager, project, new Rectangle2D.Double(0, 0, 100, 100));
 
     assertEquals(2, component.drawCount);
@@ -455,7 +460,7 @@ public class DrawingManagerTest {
 
     drawCachedAndClipped(drawingManager, project, 100);
     // the netlist and continuity checks are built from the areas recorded while painting
-    assertEquals(1, drawingManager.getContinuityAreas(project).size());
+    assertEquals(1, continuityModel.getContinuityAreas(project).size());
     assertEquals(1, component.drawCount);
 
     drawCachedAndClipped(drawingManager, project, 100);
@@ -650,11 +655,11 @@ public class DrawingManagerTest {
     drawVisibleRect(drawingManager, project, null);
 
     // the cut splits the strip in two for the netlist...
-    assertEquals(2, drawingManager.getContinuityAreas(project).size());
+    assertEquals(2, continuityModel.getContinuityAreas(project).size());
     // ...but the strip's own recorded area must stay whole, so that moving or deleting the cut
     // does not leave a hole behind
     Area recorded =
-        drawingManager.getComponentArea(strip).getContinuityPositiveAreas().iterator().next();
+        areaIndex.getComponentArea(strip).getContinuityPositiveAreas().iterator().next();
     assertTrue(recorded.contains(50, 5));
   }
 
@@ -887,10 +892,10 @@ public class DrawingManagerTest {
 
     // reflection across y = 410 puts the square at y 660..670
     Point2D inMirror = new Point2D.Double(155, 665);
-    assertTrue(drawingManager.findComponentsAt(inMirror, project).isEmpty());
+    assertTrue(areaIndex.findComponentsAt(inMirror, project).isEmpty());
     assertEquals(Collections.singletonList(part),
-        drawingManager.findMirroredComponentsAt(inMirror, project));
-    assertTrue(drawingManager
+        areaIndex.findMirroredComponentsAt(inMirror, project));
+    assertTrue(areaIndex
         .findMirroredComponentsAt(new Point2D.Double(155, 155), project).isEmpty());
   }
 
@@ -944,10 +949,10 @@ public class DrawingManagerTest {
     drawVisibleRect(drawingManager, project, null);
 
     // an edit to the board records its areas again, after those of the cuts already on it
-    drawingManager.invalidateComponent(strip);
+    areaIndex.invalidateComponent(strip);
     drawVisibleRect(drawingManager, project, null);
 
-    assertEquals(2, drawingManager.getContinuityAreas(project).size());
+    assertEquals(2, continuityModel.getContinuityAreas(project).size());
   }
 
   @Test
@@ -961,7 +966,7 @@ public class DrawingManagerTest {
 
     drawCachedAndClipped(drawingManager, project, 100);
 
-    assertEquals(2, drawingManager.getContinuityAreas(project).size());
+    assertEquals(2, continuityModel.getContinuityAreas(project).size());
   }
 
   @Test
@@ -971,13 +976,13 @@ public class DrawingManagerTest {
         .add(new ConductorComponent(new Rectangle2D.Double(0, 0, 100, 10), true));
     DrawingManager drawingManager = createDrawingManager();
     drawVisibleRect(drawingManager, project, null);
-    drawingManager.findContinuityAreaAtPoint(project, new Point2D.Double(10, 5));
+    continuityModel.findContinuityAreaAtPoint(project, new Point2D.Double(10, 5));
 
     // nothing was edited, the cut was only drawn for the first time, e.g. scrolled into view
     project.getComponents()
         .add(new ConductorComponent(new Rectangle2D.Double(40, 0, 20, 10), false));
     drawVisibleRect(drawingManager, project, null);
-    drawingManager.findContinuityAreaAtPoint(project, new Point2D.Double(10, 5));
+    continuityModel.findContinuityAreaAtPoint(project, new Point2D.Double(10, 5));
 
     BufferedImage img = render(drawingManager, project);
     assertTrue(img.getRGB(10, 5) != img.getRGB(80, 5));

@@ -38,6 +38,8 @@ import org.diylc.common.DrawOption;
 import org.diylc.common.PCBLayer;
 import org.diylc.core.IDIYComponent;
 import org.diylc.core.Project;
+import org.diylc.presenter.ComponentAreaIndex;
+import org.diylc.presenter.ContinuityModel;
 import org.diylc.presenter.DrawingManager;
 import org.diylc.presenter.RenderSettings;
 import org.junit.Before;
@@ -92,7 +94,9 @@ public class CopperLayerContinuityTest {
     if (joint != null) {
       project.getComponents().add(joint);
     }
-    DrawingManager drawingManager = new DrawingManager();
+    ComponentAreaIndex areaIndex = new ComponentAreaIndex();
+    ContinuityModel continuityModel = new ContinuityModel(areaIndex);
+    DrawingManager drawingManager = new DrawingManager(areaIndex, continuityModel);
     BufferedImage img = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_ARGB);
     Graphics2D g2d = img.createGraphics();
     drawingManager.drawProject(g2d, project, EnumSet.of(DrawOption.ZOOM),
@@ -100,7 +104,7 @@ public class CopperLayerContinuityTest {
         Collections.emptyList(), Collections.emptySet(), Collections.emptySet(), null, null, false,
         Collections.emptySet(), 1.0, 1.0, new Rectangle2D.Double(0, 0, 1000, 1000));
     g2d.dispose();
-    List<Area> areas = drawingManager.getContinuityGraph(project).findAreasFor(ON_TOP_TRACE);
+    List<Area> areas = continuityModel.getContinuityGraph(project).findAreasFor(ON_TOP_TRACE);
     return areas.stream().anyMatch(area -> area.contains(ON_BOTTOM_TRACE));
   }
 

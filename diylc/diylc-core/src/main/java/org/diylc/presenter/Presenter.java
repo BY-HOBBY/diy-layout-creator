@@ -144,6 +144,8 @@ public class Presenter implements IPlugInPort {
   // private Cloner cloner;
   private DrawingManager drawingManager;
   private ViewState viewState;
+  private ComponentAreaIndex areaIndex;
+  private ContinuityModel continuityModel;
   private ProjectFileManager projectFileManager;
   private InstantiationManager instantiationManager;
   private VariantManager variantManager;
@@ -209,7 +211,9 @@ public class Presenter implements IPlugInPort {
     groupAndLockIndex = new GroupAndLockIndex();
     currentProject = new Project();
     viewState = new ViewState(messageDispatcher, configManager);
-    drawingManager = new DrawingManager();
+    areaIndex = new ComponentAreaIndex();
+    continuityModel = new ContinuityModel(areaIndex);
+    drawingManager = new DrawingManager(areaIndex, continuityModel);
     projectFileManager = new ProjectFileManager(messageDispatcher);
     instantiationManager = new InstantiationManager();
     variantManager = new VariantManager(configManager, projectFileManager.getXStream());
@@ -318,8 +322,8 @@ public class Presenter implements IPlugInPort {
     this.currentProject = project;
     placementMirrorBoard = null;
     groupAndLockIndex.invalidate();
-    drawingManager.clearComponentAreaMap();
-    drawingManager.clearContinuityArea();
+    areaIndex.clear();
+    continuityModel.clear();
     DrawingCache.Instance.clear();
     updateSelection(EMPTY_SELECTION);
     messageDispatcher.dispatchMessage(EventType.PROJECT_LOADED, project, freshStart, filename);
@@ -589,10 +593,10 @@ public class Presenter implements IPlugInPort {
   // through the mirror a second time
   private List<IDIYComponent<?>> findComponentsAtScaled(Point2D point, boolean includeLocked,
       boolean throughMirror) {
-    List<IDIYComponent<?>> components = drawingManager.findComponentsAt(point, currentProject);
+    List<IDIYComponent<?>> components = areaIndex.findComponentsAt(point, currentProject);
     removeUnselectable(components, includeLocked);
     if (throughMirror && components.isEmpty()) {
-      components = drawingManager.findMirroredComponentsAt(point, currentProject);
+      components = areaIndex.findMirroredComponentsAt(point, currentProject);
       removeUnselectable(components, includeLocked);
     }
     return components;
@@ -724,7 +728,7 @@ public class Presenter implements IPlugInPort {
             LOG.error("Unknown creation method: " + componentTypeSlot.getCreationMethod());
         }
       } else if (operationMode == OperationMode.HIGHLIGHT_CONNECTED_AREAS || altDown) {
-        drawingManager.findContinuityAreaAtPoint(currentProject, scaledPoint);
+        continuityModel.findContinuityAreaAtPoint(currentProject, scaledPoint);
         messageDispatcher.dispatchMessage(EventType.REPAINT);
       } else {
         List<IDIYComponent<?>> newSelection = new ArrayList<IDIYComponent<?>>(selectedComponents);
@@ -754,7 +758,7 @@ public class Presenter implements IPlugInPort {
             newSelection.addAll(findAllGroupedComponents(topComponent));
           }
         }
-        drawingManager.clearContinuityArea();
+        continuityModel.clear();
         updateSelection(newSelection);
         // messageDispatcher.dispatchMessage(EventType.SELECTION_CHANGED,
         // selectedComponents);
@@ -772,7 +776,7 @@ public class Presenter implements IPlugInPort {
       invalidateChangedComponents(oldProject);
       messageDispatcher.dispatchMessage(EventType.PROJECT_MODIFIED, oldProject, currentProject, action);
       if (clearContinuityArea) {
-        drawingManager.clearContinuityArea();
+        continuityModel.clear();
       }
       projectFileManager.notifyFileChange();
       if (repaint) {
@@ -788,7 +792,7 @@ public class Presenter implements IPlugInPort {
    * @param component
    */
   private void componentChanged(IDIYComponent<?> component) {
-    drawingManager.invalidateComponent(component);
+    areaIndex.invalidateComponent(component);
     DrawingCache.Instance.invalidate(component);
   }
 
@@ -1207,7 +1211,7 @@ public class Presenter implements IPlugInPort {
 
     for (IDIYComponent<?> c : components) {
 
-      ComponentArea compArea = drawingManager.getComponentArea(c);
+      ComponentArea compArea = areaIndex.getComponentArea(c);
       if (compArea == null) {
         LOG.debug("Area is null for " + c.getName() + " of type " + c.getClass().getName());
         return null;
@@ -1367,7 +1371,7 @@ public class Presenter implements IPlugInPort {
   private Rectangle2D getUnitBounds(Set<IDIYComponent<?>> unit) {
     Rectangle2D bounds = null;
     for (IDIYComponent<?> c : unit) {
-      ComponentArea area = drawingManager.getComponentArea(c);
+      ComponentArea area = areaIndex.getComponentArea(c);
       if (area == null) {
         return null;
       }
@@ -1466,7 +1470,7 @@ public class Presenter implements IPlugInPort {
       this.dragMirrorBoard = findMirrorBoardWithComponentAt(scaledPoint);
       if (dragMirrorBoard != null) {
         components =
-            drawingManager.findMirroredComponentsAt(scaledPoint, currentProject, dragMirrorBoard);
+            areaIndex.findMirroredComponentsAt(scaledPoint, currentProject, dragMirrorBoard);
         removeUnselectable(components, false);
       }
     }
@@ -1929,7 +1933,7 @@ public class Presenter implements IPlugInPort {
     for (IDIYComponent<?> c : controlPointMap.keySet()) {
       componentChanged(c);
     }
-    drawingManager.clearContinuityArea();
+    continuityModel.clear();
 
     return new Point2D.Double(actualDx, actualDy);
   }
@@ -1984,8 +1988,8 @@ public class Presenter implements IPlugInPort {
         center.getY()));
     
     // Remove from area map.    
-    drawingManager.clearComponentAreaMap();
-    drawingManager.clearContinuityArea();
+    areaIndex.clear();
+    continuityModel.clear();
   }
 
   @Override
@@ -2046,8 +2050,8 @@ public class Presenter implements IPlugInPort {
     }
     
     // Remove from area map.    
-    drawingManager.clearComponentAreaMap();
-    drawingManager.clearContinuityArea();
+    areaIndex.clear();
+    continuityModel.clear();
   }
 
   private StuckPointFollower createStuckPointFollower(Collection<IDIYComponent<?>> components,
@@ -2130,7 +2134,7 @@ public class Presenter implements IPlugInPort {
       if (operationMode != OperationMode.HIGHLIGHT_CONNECTED_AREAS)
         for (IDIYComponent<?> component : currentProject.getComponents()) {
           if (!isComponentLocked(component) && isComponentVisible(component)) {
-            ComponentArea area = drawingManager.getComponentArea(component);
+            ComponentArea area = areaIndex.getComponentArea(component);
             if (area != null && selectionRect != null
                 && area.getOutlineBounds().intersects(selectionRect)
                 && area.getOutlineArea().intersects(selectionRect)) {
@@ -2159,7 +2163,7 @@ public class Presenter implements IPlugInPort {
     if (!preDragProject.equals(currentProject)) {
       invalidateChangedComponents(preDragProject);
       messageDispatcher.dispatchMessage(EventType.PROJECT_MODIFIED, preDragProject, currentProject, "Drag");
-      drawingManager.clearContinuityArea();
+      continuityModel.clear();
       projectFileManager.notifyFileChange();
     }
 
@@ -2230,8 +2234,8 @@ public class Presenter implements IPlugInPort {
     ungroupComponents(selectedComponents);
     
     // Remove from area map.    
-    drawingManager.clearComponentAreaMap();
-    drawingManager.clearContinuityArea();
+    areaIndex.clear();
+    continuityModel.clear();
     
     currentProject.getComponents().removeAll(selectedComponents);
     DrawingCache.Instance.invalidate(selectedComponents);
@@ -2647,13 +2651,13 @@ public class Presenter implements IPlugInPort {
       for (IDIYComponent<?> component : getCurrentProject().getComponents()) {
         // Skip already selected components or ones that cannot be stuck to
         // other components.
-        ComponentArea area = drawingManager.getComponentArea(component);
+        ComponentArea area = areaIndex.getComponentArea(component);
         if (newSelection.contains(component) || !(ComponentProcessor.hasStickyPoint(component) || (area != null
             && area.getContinuityPositiveAreas() == null)))
           continue;
         boolean matches = false;
         for (IDIYComponent<?> selectedComponent : this.selectedComponents) {
-          ComponentArea selectedArea = drawingManager.getComponentArea(selectedComponent);
+          ComponentArea selectedArea = areaIndex.getComponentArea(selectedComponent);
           if (ComponentProcessor.componentPointsTouch(component, selectedComponent)) {
             matches = true;
             break;
@@ -2881,7 +2885,7 @@ public class Presenter implements IPlugInPort {
     Project oldProject = currentProject.clone();
     try {
       for (IDIYComponent<?> component : selectedComponents) {
-        drawingManager.invalidateComponent(component);
+        areaIndex.invalidateComponent(component);
         for (PropertyWrapper property : properties) {
           if (property.isChanged()) {
             property.writeTo(component);
@@ -3173,7 +3177,7 @@ public class Presenter implements IPlugInPort {
 
     for (IDIYComponent<?> component : this.selectedComponents) {
       try {
-        drawingManager.invalidateComponent(component);
+        areaIndex.invalidateComponent(component);
         // this.instantiationManager.loadComponentShapeFromTemplate(component, template);
         this.instantiationManager.fillWithDefaultProperties(component, template);
       } catch (Exception e) {
@@ -3290,7 +3294,7 @@ public class Presenter implements IPlugInPort {
   private IBoard findMirrorBoardWithComponentAt(Point2D scaledPoint) {
     for (IBoard board : UndersideMirror.findBoardsMirroredAt(currentProject, scaledPoint)) {
       List<IDIYComponent<?>> components =
-          drawingManager.findMirroredComponentsAt(scaledPoint, currentProject, board);
+          areaIndex.findMirroredComponentsAt(scaledPoint, currentProject, board);
       removeUnselectable(components, false);
       if (!components.isEmpty()) {
         return board;
@@ -3369,7 +3373,7 @@ public class Presenter implements IPlugInPort {
 
   @Override
   public List<Netlist> extractNetlists(boolean includeSwitches) throws NetlistException {
-    List<ContinuityArea> continuityAreas = drawingManager.getContinuityAreas(currentProject);
+    List<ContinuityArea> continuityAreas = continuityModel.getContinuityAreas(currentProject);
     
     return NetlistBuilder.extractNetlists(includeSwitches, currentProject, continuityAreas);
   }
@@ -3423,16 +3427,16 @@ public class Presenter implements IPlugInPort {
   public Snapshot createTestSnapshot() {
     Map<IDIYComponent<?>, ComponentArea> areas = new HashMap<IDIYComponent<?>, ComponentArea>();
     for (IDIYComponent<?> c : currentProject.getComponents()) {
-      ComponentArea componentArea = drawingManager.getComponentArea(c);
+      ComponentArea componentArea = areaIndex.getComponentArea(c);
       areas.put(c, componentArea);
     }
     return new Snapshot(currentProject.clone(), new HashSet<IDIYComponent<?>>(selectedComponents), areas, 
-        new HashSet<ContinuityArea>(drawingManager.getContinuityAreas(currentProject)));
+        new HashSet<ContinuityArea>(continuityModel.getContinuityAreas(currentProject)));
   }
   
   @Override
   public List<Area> checkContinuityAreaProximity(Size threshold) {
-    return drawingManager.getContinuityAreaProximity(currentProject,
+    return continuityModel.getContinuityAreaProximity(currentProject,
         (float) threshold.convertToPixels());    
   }
 
@@ -3444,9 +3448,9 @@ public class Presenter implements IPlugInPort {
   @Override
   public void setOperationMode(OperationMode operationMode) {
     this.operationMode = operationMode;
-    drawingManager.clearContinuityArea();
+    continuityModel.clear();
     if (OperationMode.HIGHLIGHT_CONNECTED_AREAS == operationMode) {
-      drawingManager.clearComponentAreaMap();
+      areaIndex.clear();
     }
     messageDispatcher.dispatchMessage(EventType.REPAINT);
     messageDispatcher.dispatchMessage(EventType.STATUS_MESSAGE_CHANGED);
@@ -3487,9 +3491,18 @@ public class Presenter implements IPlugInPort {
     return messageDispatcher;
   }
 
-  @Override
   public DrawingManager getDrawingManager() {
     return drawingManager;
+  }
+
+  @Override
+  public ComponentAreaIndex getComponentAreaIndex() {
+    return areaIndex;
+  }
+
+  @Override
+  public ContinuityModel getContinuityModel() {
+    return continuityModel;
   }
   
   @Override
